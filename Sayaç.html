@@ -1,0 +1,2447 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title></title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --bg-canvas: #0b0d10;
+            --bg-surface: #13161b;
+            --bg-elevated: #181c22;
+            --border-subtle: #242933;
+            --accent-color: #e05a47;
+        }
+
+        body {
+            background-color: var(--bg-canvas);
+            color: #e6e8ec;
+            font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+            position: relative;
+        }
+
+        #bg-wallpaper-layer {
+            position: fixed;
+            inset: 0;
+            z-index: -2;
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            transition: background-image 0.5s ease, opacity 0.4s ease;
+        }
+
+        #bg-wallpaper-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            background: radial-gradient(circle at 30% 25%, rgba(11, 13, 16, 0.62) 0%, rgba(11, 13, 16, 0.86) 100%);
+            pointer-events: none;
+        }
+
+        .panel-surface {
+            background-color: rgba(19, 22, 27, 0.82);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(46, 53, 66, 0.75);
+        }
+
+        .elevated-surface {
+            background-color: rgba(24, 28, 34, 0.9);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--border-subtle);
+        }
+
+        .input-surface {
+            background-color: var(--bg-canvas);
+            border: 1px solid var(--border-subtle);
+            transition: border-color 0.15s ease;
+        }
+
+        .input-surface:focus {
+            border-color: #4b5563;
+            outline: none;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 4px;
+            background: #242933;
+            border-radius: 999px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 12px;
+            width: 12px;
+            border-radius: 50%;
+            background: #e6e8ec;
+            margin-top: -4px;
+            transition: transform 0.1s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #242933;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #374151;
+        }
+
+        body.focus-mode-active .hide-in-focus {
+            display: none !important;
+        }
+        body.focus-mode-active #workspace-grid {
+            grid-template-columns: minmax(0, 560px);
+            justify-content: center;
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased flex flex-col justify-between selection:bg-white/15">
+
+    <div id="bg-wallpaper-layer" aria-hidden="true"></div>
+    <div id="bg-wallpaper-overlay" aria-hidden="true"></div>
+
+    <!-- ÜST ÇUBUK -->
+    <header class="w-full border-b border-[#242933]/80 bg-[#0b0d10]/75 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-2.5">
+                <span id="brand-indicator" class="w-2 h-2 rounded-full transition-colors duration-300" style="background-color: #e05a47;"></span>
+                <span class="font-mono text-xs sm:text-sm font-semibold tracking-wider text-white">Odaklan</span>
+            </div>
+
+            <div class="flex items-center gap-3 sm:gap-4 text-xs">
+                <div class="flex items-center gap-1.5 font-mono">
+                    <span class="text-slate-400">Bugün:</span>
+                    <span id="header-focus-time" class="font-semibold text-white">0 dk</span>
+                </div>
+
+                <span class="text-slate-700">|</span>
+
+                <div class="flex items-center gap-1 font-mono">
+                    <span class="text-slate-400 mr-0.5">Hedef:</span>
+                    <button id="dec-goal-btn" type="button" title="Günlük hedefi azalt"
+                        class="w-4 h-4 rounded hover:bg-[#1c212b] text-slate-500 hover:text-white flex items-center justify-center transition-colors">
+                        -
+                    </button>
+                    <span class="text-slate-300 flex items-center gap-1">
+                        <span id="header-completed-blocks" class="font-semibold text-white">0</span>
+                        <span class="text-slate-600">/</span>
+                        <button id="edit-goal-btn" type="button" title="Hedefi düzenlemek için tıkla" class="text-white hover:text-[#e05a47] font-semibold underline decoration-dotted underline-offset-2 transition-colors">
+                            <span id="header-goal-blocks">8</span>
+                        </button>
+                        <input id="header-goal-input" type="number" min="1" max="30"
+                            class="hidden w-10 bg-[#0b0d10] border border-[#e05a47] rounded px-1 text-center font-mono text-xs text-white focus:outline-none">
+                        <span class="text-[11px] text-slate-500">blok</span>
+                    </span>
+                    <button id="inc-goal-btn" type="button" title="Günlük hedefi artır"
+                        class="w-4 h-4 rounded hover:bg-[#1c212b] text-slate-500 hover:text-white flex items-center justify-center transition-colors">
+                        +
+                    </button>
+                    <span id="header-goal-percent" class="hidden sm:inline text-[11px] text-slate-500 ml-1">%0</span>
+                </div>
+
+                <div id="header-streak-badge" title="Günlük seri (1 gün kaçırıldığında 3 donma hakkından biri kullanılır)" class="flex items-center gap-1.5 pl-2.5 border-l border-[#242933] font-mono">
+                    <span id="header-streak-icon" class="flex items-center justify-center text-[#e05a47] transition-colors">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M13.5 2.5c.3 2.7-.9 4.7-2.6 6.3-1.4 1.3-2.4 2.7-2.4 4.7 0 2.3 1.8 4.1 4.1 4.1 2.7 0 4.9-2.2 4.9-5.1 0-2.1-1.1-4.1-2.5-5.6.2 1.4-.3 2.5-1.2 3.1.4-2.3.1-5.1-.3-7.5z"/>
+                        </svg>
+                    </span>
+                    <span id="header-streak-count" class="font-semibold text-white">0g</span>
+                    <div id="header-freeze-dots" class="flex items-center gap-0.5 ml-0.5" title="Donma hakkı: 3/3">
+                        <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+                        <span class="w-1.5 h-1.5 rounded-full bg-sky-400"></span>
+                    </div>
+                    <button id="reset-streak-header-btn" type="button" title="Seriyi sıfırla"
+                        class="ml-0.5 px-1 py-0.5 rounded text-[10px] text-slate-500 hover:text-rose-400 hover:bg-[#1c212b] transition-colors">
+                        ↺
+                    </button>
+                </div>
+
+                <div class="hidden md:flex items-center gap-1.5 pl-2 border-l border-[#242933]">
+                    <span class="text-[11px] text-slate-500 mr-0.5">Döngü:</span>
+                    <div id="cycle-blocks" class="flex items-center gap-1"></div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="focus-mode-btn" type="button" title="Odak Modu (F)"
+                    class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#13161b] hover:bg-[#181c22] border border-[#242933] text-xs font-medium text-slate-300 hover:text-white transition-colors">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 3 21 3 21 9"></polyline>
+                        <polyline points="9 21 3 21 3 15"></polyline>
+                        <line x1="21" y1="3" x2="14" y2="10"></line>
+                        <line x1="3" y1="21" x2="10" y2="14"></line>
+                    </svg>
+                    <span class="hidden sm:inline" id="focus-mode-label">Odak Modu</span>
+                    <kbd class="hidden lg:inline-block px-1.5 py-0.5 text-[10px] font-mono bg-[#0b0d10] border border-[#242933] rounded text-slate-500">F</kbd>
+                </button>
+
+                <button id="open-yks-btn" type="button" title="YKS Konu Takip Çizelgesine Git"
+                    class="hide-in-focus flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#13161b] hover:bg-[#181c22] border border-[#242933] text-xs font-medium text-slate-300 hover:text-white transition-colors">
+                    <svg class="w-3.5 h-3.5 text-[#e05a47]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 11l3 3L22 4"></path>
+                        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                    </svg>
+                    <span>YKS Konuları</span>
+                </button>
+
+                <button id="open-stats-btn" type="button"
+                    class="hide-in-focus flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#13161b] hover:bg-[#181c22] border border-[#242933] text-xs font-medium text-slate-300 hover:text-white transition-colors">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="20" x2="18" y2="10"></line>
+                        <line x1="12" y1="20" x2="12" y2="4"></line>
+                        <line x1="6" y1="20" x2="6" y2="14"></line>
+                    </svg>
+                    <span class="hidden sm:inline">İstatistikler</span>
+                </button>
+
+                <button id="open-settings-btn" type="button"
+                    class="hide-in-focus flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#13161b] hover:bg-[#181c22] border border-[#242933] text-xs font-medium text-slate-300 hover:text-white transition-colors">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                    <span class="hidden sm:inline">Ayarlar</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ANA ALAN -->
+    <main id="workspace-grid" class="w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-5 flex-grow grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+        <!-- SÜTUN 1: SAYAÇ, SES VE GEÇMİŞ -->
+        <div class="lg:col-span-7 flex flex-col gap-5">
+            <section class="panel-surface rounded-xl p-6 sm:p-8 flex flex-col items-center justify-between">
+                <div class="w-full max-w-md flex flex-col items-center gap-3 mb-4">
+                    <div class="w-full bg-[#0b0d10]/80 p-1 rounded-lg grid grid-cols-3 gap-1 border border-[#242933]/80">
+                        <button type="button" data-mode="pomodoro" id="tab-pomodoro"
+                            class="mode-tab py-1.5 px-2 rounded-md text-xs font-medium transition-all duration-200 text-white">
+                            Odak (<span id="label-dur-pomodoro">25</span> dk)
+                        </button>
+                        <button type="button" data-mode="shortBreak" id="tab-shortBreak"
+                            class="mode-tab py-1.5 px-2 rounded-md text-xs font-medium transition-all duration-200 text-slate-400 hover:text-white">
+                            Kısa Mola (<span id="label-dur-shortBreak">5</span> dk)
+                        </button>
+                        <button type="button" data-mode="longBreak" id="tab-longBreak"
+                            class="mode-tab py-1.5 px-2 rounded-md text-xs font-medium transition-all duration-200 text-slate-400 hover:text-white">
+                            Uzun Mola (<span id="label-dur-longBreak">15</span> dk)
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-2 text-xs text-slate-400">
+                        <span class="text-[11px] text-slate-500">Süre:</span>
+                        <button id="dec-mode-mins-btn" type="button" title="1 dakika azalt"
+                            class="w-6 h-6 rounded-md hover:bg-[#181c22] font-mono text-slate-400 hover:text-white flex items-center justify-center transition-colors">
+                            -
+                        </button>
+                        <div class="flex items-center gap-1 font-mono">
+                            <input id="inline-duration-input" type="number" min="1" max="180" value="25" title="Dakikayı yazıp Enter'a basın"
+                                class="w-10 bg-transparent border-b border-transparent hover:border-[#2e3542] focus:border-[#e05a47] text-center text-xs font-semibold text-slate-200 focus:text-white focus:outline-none transition-colors">
+                            <span class="text-[11px] text-slate-500">dk</span>
+                        </div>
+                        <button id="inc-mode-mins-btn" type="button" title="1 dakika artır"
+                            class="w-6 h-6 rounded-md hover:bg-[#181c22] font-mono text-slate-400 hover:text-white flex items-center justify-center transition-colors">
+                            +
+                        </button>
+                    </div>
+                </div>
+
+                <div class="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center my-1">
+                    <svg class="w-full h-full -rotate-90 transform" viewBox="0 0 260 260">
+                        <circle cx="130" cy="130" r="118" stroke="#1e232c" stroke-width="4" fill="transparent" />
+                        <circle id="progress-ring" cx="130" cy="130" r="118" stroke="#e05a47" stroke-width="4" stroke-linecap="round" fill="transparent"
+                            class="transition-all duration-300 ease-out"
+                            stroke-dasharray="741.41"
+                            stroke-dashoffset="0" />
+                    </svg>
+                    
+                    <div class="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+                        <span id="mode-status-text" class="text-[10px] uppercase tracking-[0.22em] font-medium text-slate-400 mb-2">ODAKLANMA</span>
+                        <div id="time-display" class="font-mono text-6xl sm:text-7xl font-bold tracking-tight text-white tabular-nums leading-none">
+                            25:00
+                        </div>
+                        <span id="session-counter-text" class="mt-2.5 text-[11px] font-mono text-slate-500">Oturum #1</span>
+                    </div>
+                </div>
+
+                <div class="w-full max-w-md mt-6 flex items-center gap-2">
+                    <button id="toggle-timer-btn" type="button"
+                        class="flex-1 py-2.5 px-5 rounded-lg text-white font-semibold text-xs sm:text-sm transition-all duration-200 flex items-center justify-center gap-2"
+                        style="background-color: #e05a47;">
+                        <svg id="icon-play" class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24">
+                            <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                        </svg>
+                        <svg id="icon-pause" class="w-3.5 h-3.5 fill-current hidden" viewBox="0 0 24 24">
+                            <rect x="6" y="4" width="4" height="16"></rect>
+                            <rect x="14" y="4" width="4" height="16"></rect>
+                        </svg>
+                        <span id="toggle-btn-label">Başlat</span>
+                    </button>
+
+                    <button id="reset-timer-btn" type="button" title="Sıfırla (R)"
+                        class="p-2.5 rounded-lg bg-[#0b0d10]/80 hover:bg-[#181c22] border border-[#242933] text-slate-400 hover:text-white transition-colors">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="1 4 1 10 7 10"></polyline>
+                            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                        </svg>
+                    </button>
+
+                    <button id="skip-timer-btn" type="button" title="Atla (N)"
+                        class="p-2.5 rounded-lg bg-[#0b0d10]/80 hover:bg-[#181c22] border border-[#242933] text-slate-400 hover:text-white transition-colors">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="5 4 15 12 5 20 5 4"></polygon>
+                            <line x1="19" y1="5" x2="19" y2="19"></line>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="w-full max-w-md mt-5 pt-3.5 border-t border-[#242933]/70 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 text-xs text-slate-400 shrink-0">
+                        <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                        </svg>
+                        <select id="ambient-sound-select"
+                            class="bg-transparent hover:text-white text-xs text-slate-300 focus:outline-none cursor-pointer">
+                            <option value="off" class="bg-[#13161b]">Ortam Sesi: Kapalı</option>
+                            <option value="rain" class="bg-[#13161b]">Yağmur</option>
+                            <option value="white" class="bg-[#13161b]">Beyaz Gürültü</option>
+                            <option value="brown" class="bg-[#13161b]">Kahverengi Gürültü</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center gap-2 flex-1 max-w-[140px]">
+                        <input id="ambient-volume-slider" type="range" min="0" max="100" value="35" class="w-full">
+                        <span id="ambient-volume-text" class="text-[11px] font-mono text-slate-500 w-7 text-right">35%</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="hide-in-focus panel-surface rounded-xl p-4 flex-1 flex flex-col min-h-[140px]">
+                <div class="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[#242933]">
+                    <div class="flex items-center gap-2">
+                        <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <polyline points="12 6 12 12 16 14"></polyline>
+                        </svg>
+                        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">Oturum Akışı</h2>
+                    </div>
+                    <button id="clear-history-btn" type="button" class="text-[11px] text-slate-500 hover:text-slate-300 transition-colors hidden">
+                        Temizle
+                    </button>
+                </div>
+
+                <ul id="session-history-list" class="space-y-1.5 overflow-y-auto max-h-40 pr-1 flex-1"></ul>
+                <p id="empty-history-msg" class="text-xs text-slate-500 my-auto text-center py-4">Tamamlanan oturumlar burada listelenir.</p>
+            </section>
+        </div>
+
+        <!-- SÜTUN 2: YOUTUBE OYNATMA LİSTELERİ -->
+        <section class="hide-in-focus lg:col-span-5 panel-surface rounded-xl p-5 flex flex-col min-h-[540px]">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-[#242933]">
+                <div class="flex items-center gap-2">
+                    <svg class="w-4 h-4 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="4" width="20" height="16" rx="3"></rect>
+                        <polygon points="10 9 15 12 10 15 10 9" fill="currentColor"></polygon>
+                    </svg>
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">YouTube Oynatma Listeleri</h2>
+                    <span id="yt-count-badge" class="px-1.5 py-0.5 text-[11px] font-mono rounded bg-[#181c22] border border-[#242933] text-slate-400">0</span>
+                </div>
+            </div>
+
+            <form id="yt-add-form" class="space-y-2 mb-3 p-3 rounded-lg bg-[#0b0d10] border border-[#242933]">
+                <input type="text" id="yt-url-input" placeholder="YouTube oynatma listesi veya video bağlantısı yapıştır..." required
+                    class="w-full bg-transparent text-xs text-white placeholder-slate-500 focus:outline-none">
+                
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 pt-2 border-t border-[#1c2028]">
+                    <select id="yt-subject-select" title="Ders seçin"
+                        class="bg-[#13161b] border border-[#242933] rounded px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-slate-500 shrink-0"></select>
+                    <input type="text" id="yt-title-input" placeholder="Liste adı (isteğe bağlı)"
+                        class="flex-1 min-w-0 bg-[#13161b] border border-[#242933] rounded px-2.5 py-1 text-[11px] text-slate-200 placeholder-slate-500 focus:outline-none focus:border-slate-500">
+                    <button type="submit"
+                        class="px-3 py-1 rounded bg-[#181c22] hover:bg-[#242933] border border-[#2e3542] text-xs font-medium text-white shrink-0 transition-colors">
+                        Ekle
+                    </button>
+                </div>
+                <div id="yt-custom-subject-row" class="hidden items-center gap-1.5 pt-1">
+                    <input type="text" id="yt-custom-subject-input" placeholder="Yeni ders adı (örn: Edebiyat, AYT Mat)..."
+                        class="flex-1 bg-[#13161b] border border-[#e05a47]/60 rounded px-2.5 py-1 text-[11px] text-white placeholder-slate-500 focus:outline-none">
+                    <button type="button" id="yt-save-custom-subject-btn"
+                        class="px-2.5 py-1 rounded bg-[#e05a47] hover:bg-[#c84d3b] text-[11px] font-medium text-white transition-colors">
+                        Dersi Ekle
+                    </button>
+                    <button type="button" id="yt-cancel-custom-subject-btn"
+                        class="px-2.5 py-1 rounded bg-[#13161b] hover:bg-[#1c212b] border border-[#242933] text-[11px] text-slate-400 hover:text-white transition-colors">
+                        İptal
+                    </button>
+                </div>
+                <p id="yt-form-error" class="text-[11px] text-rose-400 hidden"></p>
+            </form>
+
+            <div class="mb-3">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[11px] font-medium uppercase tracking-wider text-slate-400">Ders Klasörleri</span>
+                </div>
+                <div id="yt-subject-tabs" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+            </div>
+
+            <div class="mb-3">
+                <input type="text" id="yt-search-input" placeholder="Listelerde veya derslerde ara..."
+                    class="w-full px-3 py-1.5 rounded-lg bg-[#0b0d10] border border-[#242933] text-xs text-white placeholder-slate-500 focus:outline-none focus:border-slate-500">
+            </div>
+
+            <ul id="yt-playlist-list" class="space-y-2 overflow-y-auto flex-1 pr-0.5"></ul>
+            <p id="yt-empty-state" class="text-xs text-slate-500 my-auto text-center py-6 hidden">Kayıtlı liste bulunamadı.</p>
+        </section>
+    </main>
+
+    <!-- YKS KONULAR -->
+    <section id="yks-curriculum-section" class="hide-in-focus w-full max-w-[1440px] mx-auto px-4 sm:px-6 pb-8">
+        <div class="panel-surface rounded-xl p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-[#242933]">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-white">YKS Konu Takip Çizelgesi</h2>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    <div class="inline-flex rounded-lg bg-[#0b0d10] p-1 border border-[#242933]">
+                        <button type="button" data-exam="TYT" class="yks-exam-tab px-3.5 py-1 rounded-md text-xs font-semibold bg-[#181c22] text-white transition-colors">
+                            TYT
+                        </button>
+                        <button type="button" data-exam="AYT" class="yks-exam-tab px-3.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition-colors">
+                            AYT (Eşit Ağırlık)
+                        </button>
+                    </div>
+
+                    <select id="yks-status-filter"
+                        class="bg-[#0b0d10] border border-[#242933] rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none">
+                        <option value="all">Tüm Konular</option>
+                        <option value="incomplete">Tamamlanmayanlar</option>
+                        <option value="completed">Tamamlananlar</option>
+                    </select>
+
+                    <input type="text" id="yks-search-input" placeholder="Konu ara..."
+                        class="w-40 sm:w-48 bg-[#0b0d10] border border-[#242933] rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-slate-500">
+                </div>
+            </div>
+
+            <div id="yks-subject-pills" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 mb-5"></div>
+            <div id="yks-subjects-grid"></div>
+        </div>
+    </section>
+
+    <!-- İSTATİSTİK MODALI -->
+    <div id="stats-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
+        <div class="panel-surface w-full max-w-2xl rounded-xl p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-4 border-b border-[#242933] mb-5">
+                <h3 class="text-sm font-semibold uppercase tracking-wider text-white">Çalışma İstatistikleri</h3>
+                <button id="close-stats-btn" type="button" class="text-slate-400 hover:text-white p-1">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5">
+                <div class="elevated-surface rounded-lg p-3">
+                    <span class="block text-[11px] text-slate-400">Bugün Odak</span>
+                    <span id="stat-today-minutes" class="block font-mono text-base font-bold text-white mt-1">0 dk</span>
+                </div>
+                <div class="elevated-surface rounded-lg p-3">
+                    <span class="block text-[11px] text-slate-400">Tamamlanan Blok</span>
+                    <span id="stat-today-blocks" class="block font-mono text-base font-bold text-white mt-1">0</span>
+                </div>
+                <div class="elevated-surface rounded-lg p-3">
+                    <span class="block text-[11px] text-slate-400">Günlük Hedef</span>
+                    <span id="stat-goal-percent" class="block font-mono text-base font-bold text-white mt-1">%0</span>
+                </div>
+                <div class="elevated-surface rounded-lg p-3">
+                    <div class="flex items-center justify-between">
+                        <span class="block text-[11px] text-slate-400">Aktif Seri</span>
+                        <span id="stat-streak-status" class="text-[10px] font-mono text-sky-400">3 donma</span>
+                    </div>
+                    <div class="flex items-center justify-between mt-1 gap-1">
+                        <span id="stat-streak-days" class="block font-mono text-base font-bold text-slate-200">0g</span>
+                        <button id="reset-streak-modal-btn" type="button"
+                            class="px-1.5 py-0.5 rounded bg-[#0b0d10] hover:bg-rose-950/50 border border-[#242933] hover:border-rose-500/40 text-[10px] text-slate-400 hover:text-rose-300 transition-colors">
+                            Sıfırla
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mb-5">
+                <div class="flex items-center justify-between text-xs mb-1.5">
+                    <span class="text-slate-400">Hedef İlerlemesi</span>
+                    <span id="stat-goal-fraction" class="font-mono text-slate-300">0 / 8 blok</span>
+                </div>
+                <div class="w-full h-2 bg-[#0b0d10] rounded-full overflow-hidden border border-[#242933]">
+                    <div id="stat-goal-bar" class="h-full transition-all duration-300" style="width: 0%; background-color: #c86455;"></div>
+                </div>
+            </div>
+
+            <div class="elevated-surface rounded-lg p-4 mb-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div class="flex items-center gap-2">
+                        <span id="period-chart-title" class="text-xs font-medium text-slate-300">Son 7 Gün</span>
+                        <div class="inline-flex rounded-md bg-[#0b0d10] p-0.5 border border-[#242933]">
+                            <button type="button" data-period="7d" class="stat-period-btn px-2 py-0.5 rounded text-[11px] font-medium bg-[#181c22] text-white transition-colors">7G</button>
+                            <button type="button" data-period="30d" class="stat-period-btn px-2 py-0.5 rounded text-[11px] font-medium text-slate-400 hover:text-white transition-colors">30G</button>
+                            <button type="button" data-period="90d" class="stat-period-btn px-2 py-0.5 rounded text-[11px] font-medium text-slate-400 hover:text-white transition-colors">90G</button>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3 text-[11px] font-mono text-slate-400">
+                        <span id="stat-weekly-avg">Ort: 0 dk</span>
+                        <span id="stat-weekly-total" class="text-slate-300">Top: 0 dk</span>
+                    </div>
+                </div>
+                <div id="weekly-chart-container" class="grid grid-cols-7 gap-2 items-end h-28 pt-3"></div>
+            </div>
+
+            <div class="elevated-surface rounded-lg p-3.5">
+                <div class="flex items-center justify-between mb-2">
+                    <span id="stat-selected-day-label" class="text-[11px] font-mono text-slate-400">Bugün</span>
+                </div>
+                <div id="stat-selected-day-detail" class="flex items-center justify-between text-xs text-slate-300 font-mono bg-[#0b0d10] border border-[#242933] rounded-md px-3 py-2 mb-2.5">
+                    <span>0 blok · 0 dk</span>
+                    <span id="stat-selected-day-goal" class="text-slate-500">Hedefin %0'ı</span>
+                </div>
+                <div id="stat-daily-breakdown-list" class="max-h-40 overflow-y-auto overflow-x-hidden pr-0.5 space-y-1"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AYAR MODALI -->
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-xs">
+        <div class="panel-surface w-full max-w-md rounded-xl p-6 shadow-2xl">
+            <div class="flex items-center justify-between pb-4 border-b border-[#242933] mb-5">
+                <h3 class="text-sm font-semibold uppercase tracking-wider text-white">Zamanlayıcı Ayarları</h3>
+                <button id="close-settings-btn" type="button" class="text-slate-400 hover:text-white p-1">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <form id="settings-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-medium text-slate-400 mb-2">Süreler (Dakika)</label>
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">Odak</label>
+                            <input type="number" id="set-pomodoro" min="1" max="120" required
+                                class="input-surface w-full rounded-lg px-3 py-2 text-center font-mono text-sm text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">Kısa Mola</label>
+                            <input type="number" id="set-shortBreak" min="1" max="60" required
+                                class="input-surface w-full rounded-lg px-3 py-2 text-center font-mono text-sm text-white">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">Uzun Mola</label>
+                            <input type="number" id="set-longBreak" min="1" max="60" required
+                                class="input-surface w-full rounded-lg px-3 py-2 text-center font-mono text-sm text-white">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Uzun Mola Aralığı</label>
+                        <input type="number" id="set-longBreakInterval" min="2" max="10" required
+                            class="input-surface w-full rounded-lg px-3 py-2 font-mono text-sm text-white">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Günlük Hedef (Blok)</label>
+                        <input type="number" id="set-dailyGoal" min="1" max="30" required
+                            class="input-surface w-full rounded-lg px-3 py-2 font-mono text-sm text-white">
+                    </div>
+                </div>
+
+                <div class="space-y-2.5 pt-3 border-t border-[#242933]">
+                    <label class="flex items-center justify-between cursor-pointer">
+                        <span class="text-xs text-slate-300">Molaları otomatik başlat</span>
+                        <input type="checkbox" id="set-autoBreaks" class="w-4 h-4 rounded accent-[#e05a47]">
+                    </label>
+                    <label class="flex items-center justify-between cursor-pointer">
+                        <span class="text-xs text-slate-300">Odak oturumlarını otomatik başlat</span>
+                        <input type="checkbox" id="set-autoPomodoros" class="w-4 h-4 rounded accent-[#e05a47]">
+                    </label>
+                </div>
+
+                <div class="pt-3 border-t border-[#242933]">
+                    <label for="set-wallpaper" class="block text-xs text-slate-300 mb-1.5">Arka Plan Fotoğrafı</label>
+                    <select id="set-wallpaper"
+                        class="input-surface w-full rounded-lg px-3 py-2 text-xs text-slate-200 focus:outline-none">
+                        <option value="misty-forest">Sisli Çam Ormanı</option>
+                        <option value="night-mountains">Gece Dağ Zirvesi</option>
+                        <option value="rainy-window">Yağmurlu Çalışma Masası</option>
+                        <option value="minimal-desk">Koyu Minimalist Çalışma Köşesi</option>
+                        <option value="none">Fotoğraf Yok (Sade Koyu)</option>
+                    </select>
+                </div>
+
+                <div class="pt-3 border-t border-[#242933] flex items-center justify-between">
+                    <span class="text-xs text-slate-400">Bitiş Sesi</span>
+                    <button type="button" id="test-bell-btn"
+                        class="px-3 py-1.5 rounded-lg bg-[#0b0d10] hover:bg-[#181c22] border border-[#242933] text-xs text-slate-200 transition-colors">
+                        Sesi Test Et
+                    </button>
+                </div>
+
+                <div class="pt-4 flex justify-end gap-2 border-t border-[#242933]">
+                    <button type="button" id="cancel-settings-btn"
+                        class="px-4 py-2 rounded-lg bg-[#0b0d10] hover:bg-[#181c22] border border-[#242933] text-xs font-medium text-slate-300">
+                        İptal
+                    </button>
+                    <button type="submit"
+                        class="px-4 py-2 rounded-lg text-xs font-semibold text-white transition-colors"
+                        style="background-color: #e05a47;">
+                        Kaydet
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 transform translate-y-16 opacity-0 transition-all duration-200 pointer-events-none">
+        <div class="elevated-surface px-4 py-2.5 rounded-lg shadow-xl text-xs font-medium text-white flex items-center gap-2">
+            <span id="toast-dot" class="w-1.5 h-1.5 rounded-full" style="background-color: #e05a47;"></span>
+            <span id="toast-message"></span>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const STORAGE_KEYS = {
+                SETTINGS: 'odak_ws_settings_v1',
+                YT_PLAYLISTS: 'odaklan_yt_playlists_v1',
+                YT_ACTIVE: 'odaklan_yt_active_v1',
+                STATS: 'odak_ws_stats_v1',
+                HISTORY: 'odak_ws_history_v1',
+                STREAK_RESET_AT: 'odak_ws_streak_reset_at_v1',
+                YKS_COMPLETED: 'odaklan_yks_completed_v1'
+            };
+
+            const DEFAULT_SETTINGS = {
+                pomodoro: 25,
+                shortBreak: 5,
+                longBreak: 15,
+                longBreakInterval: 4,
+                dailyGoal: 8,
+                autoStartBreaks: false,
+                autoStartPomodoros: false,
+                wallpaper: 'misty-forest'
+            };
+
+            const WALLPAPER_PRESETS = {
+                'misty-forest': 'https://images.unsplash.com/photo-1511497584788-876760111969?auto=format&fit=crop&w=1920&q=80',
+                'night-mountains': 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1920&q=80',
+                'rainy-window': 'https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=1920&q=80',
+                'minimal-desk': 'https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd?auto=format&fit=crop&w=1920&q=80',
+                'none': ''
+            };
+
+            let settings = { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem(STORAGE_KEYS.SETTINGS)) || {}) };
+
+            function applyWallpaper() {
+                const layer = document.getElementById('bg-wallpaper-layer');
+                const overlay = document.getElementById('bg-wallpaper-overlay');
+                if (!layer || !overlay) return;
+                const url = WALLPAPER_PRESETS[settings.wallpaper || 'misty-forest'];
+                if (!url) {
+                    layer.style.backgroundImage = 'none';
+                    layer.style.opacity = '0';
+                    overlay.style.opacity = '0';
+                } else {
+                    const img = new Image();
+                    img.onload = () => {
+                        layer.style.backgroundImage = `url('${url}')`;
+                        layer.style.opacity = '1';
+                        overlay.style.opacity = '1';
+                    };
+                    img.onerror = () => {
+                        layer.style.backgroundImage = 'none';
+                        layer.style.opacity = '0';
+                    };
+                    img.src = url;
+                }
+            }
+            applyWallpaper();
+
+            function getTodayStr(offsetDays = 0) {
+                const d = new Date();
+                d.setDate(d.getDate() + offsetDays);
+                const y = d.getFullYear();
+                const m = String(d.getMonth() + 1).padStart(2, '0');
+                const day = String(d.getDate()).padStart(2, '0');
+                return `${y}-${m}-${day}`;
+            }
+
+            function formatDateTR(isoStr) {
+                if (!isoStr || typeof isoStr !== 'string') return '';
+                const parts = isoStr.split('-');
+                if (parts.length !== 3) return isoStr;
+                return `${parts[2]}.${parts[1]}.${parts[0]}`;
+            }
+
+            let statsMap = JSON.parse(localStorage.getItem(STORAGE_KEYS.STATS)) || {};
+            if (!statsMap || typeof statsMap !== 'object' || Array.isArray(statsMap)) statsMap = {};
+
+            function ensureTodayStats() {
+                const key = getTodayStr(0);
+                if (!statsMap[key]) statsMap[key] = { blocks: 0, minutes: 0 };
+                return key;
+            }
+            ensureTodayStats();
+
+            let sessionHistory = JSON.parse(localStorage.getItem(STORAGE_KEYS.HISTORY)) || [];
+            if (!Array.isArray(sessionHistory)) sessionHistory = [];
+
+            const DEFAULT_YT_SUBJECTS = [
+                'Matematik', 'Geometri', 'Türkçe & Edebiyat', 'Tarih',
+                'Coğrafya', 'Fizik', 'Kimya', 'Biyoloji'
+            ];
+
+            let savedYtSubjects = JSON.parse(localStorage.getItem('odaklan_yt_subjects_v1'));
+            let ytSubjects = (Array.isArray(savedYtSubjects) && savedYtSubjects.length > 0
+                ? savedYtSubjects.filter(s => s !== 'Genel / Odak')
+                : [...DEFAULT_YT_SUBJECTS]);
+            if (ytSubjects.length === 0) ytSubjects = [...DEFAULT_YT_SUBJECTS];
+            let activeYtSubjectFilter = 'Tümü';
+
+            const DEFAULT_YT_PLAYLISTS = [
+                {
+                    id: 'yt-seed-1',
+                    title: 'Lo-Fi Beats — Odak',
+                    subject: 'Matematik',
+                    type: 'playlist',
+                    listId: 'PL6NdkXsPL07KN01gH2vucrHCEyyV-TH42',
+                    videoId: null,
+                    url: 'https://www.youtube.com/playlist?list=PL6NdkXsPL07KN01gH2vucrHCEyyV-TH42'
+                },
+                {
+                    id: 'yt-seed-2',
+                    title: 'Derin Konsantrasyon Piyano',
+                    subject: 'Türkçe & Edebiyat',
+                    type: 'playlist',
+                    listId: 'PL4o29bINVT4EG_y-k5jGoOu3-Am8Nvi10',
+                    videoId: null,
+                    url: 'https://www.youtube.com/playlist?list=PL4o29bINVT4EG_y-k5jGoOu3-Am8Nvi10'
+                }
+            ];
+
+            let savedYtRaw = JSON.parse(localStorage.getItem(STORAGE_KEYS.YT_PLAYLISTS));
+            let ytPlaylists = Array.isArray(savedYtRaw) ? savedYtRaw : DEFAULT_YT_PLAYLISTS;
+            ytPlaylists = ytPlaylists.map(item => ({
+                ...item,
+                subject: (!item.subject || item.subject === 'Genel / Odak') ? (ytSubjects[0] || 'Matematik') : item.subject
+            }));
+            let activeYtId = localStorage.getItem(STORAGE_KEYS.YT_ACTIVE) || (ytPlaylists[0] ? ytPlaylists[0].id : null);
+            if (activeYtId && !ytPlaylists.some(item => item.id === activeYtId)) {
+                activeYtId = ytPlaylists[0] ? ytPlaylists[0].id : null;
+            }
+            let ytSearchQuery = '';
+
+            let currentMode = 'pomodoro';
+            let timeLeft = settings.pomodoro * 60;
+            let totalDuration = settings.pomodoro * 60;
+            let isRunning = false;
+            let timerInterval = null;
+            let completedPomodorosInCycle = 0;
+
+            const MODE_CONFIG = {
+                pomodoro: { label: 'ODAKLANMA', color: '#e05a47' },
+                shortBreak: { label: 'KISA MOLA', color: '#3b9c74' },
+                longBreak: { label: 'UZUN MOLA', color: '#4a7ec7' }
+            };
+
+            const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * 118;
+
+            let toastTimeout = null;
+            function showToast(msg) {
+                const container = document.getElementById('toast-container');
+                const messageEl = document.getElementById('toast-message');
+                const dotEl = document.getElementById('toast-dot');
+                if (!container || !messageEl) return;
+                messageEl.textContent = msg;
+                if (dotEl) dotEl.style.backgroundColor = MODE_CONFIG[currentMode].color;
+                container.classList.remove('translate-y-16', 'opacity-0');
+                clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => {
+                    container.classList.add('translate-y-16', 'opacity-0');
+                }, 2600);
+            }
+
+            let audioCtx = null;
+            function getAudioContext() {
+                if (!audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (AudioContextClass) audioCtx = new AudioContextClass();
+                }
+                if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+                return audioCtx;
+            }
+
+            function playAcousticBell() {
+                const ctx = getAudioContext();
+                if (!ctx) return;
+                const now = ctx.currentTime;
+                [523.25, 659.25, 783.99].forEach((freq, idx) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+                    gain.gain.setValueAtTime(0.001, now + idx * 0.08);
+                    gain.gain.exponentialRampToValueAtTime(0.12, now + idx * 0.08 + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + 0.9);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + idx * 0.08);
+                    osc.stop(now + idx * 0.08 + 0.95);
+                });
+            }
+
+            let ambientSource = null;
+            let ambientGain = null;
+            function stopAmbientNoise() {
+                if (ambientSource) {
+                    try { ambientSource.stop(); } catch (e) {}
+                    try { ambientSource.disconnect(); } catch (e) {}
+                    ambientSource = null;
+                }
+            }
+
+            function updateAmbientSound() {
+                const type = document.getElementById('ambient-sound-select').value;
+                const vol = (parseInt(document.getElementById('ambient-volume-slider').value, 10) || 0) / 100;
+                document.getElementById('ambient-volume-text').textContent = `${Math.round(vol * 100)}%`;
+
+                stopAmbientNoise();
+                if (type === 'off' || vol <= 0) return;
+
+                const ctx = getAudioContext();
+                if (!ctx) return;
+
+                const bufferSize = ctx.sampleRate * 2;
+                const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+
+                let lastOut = 0;
+                for (let i = 0; i < bufferSize; i++) {
+                    const white = Math.random() * 2 - 1;
+                    if (type === 'white') {
+                        data[i] = white * 0.35;
+                    } else if (type === 'brown') {
+                        data[i] = (lastOut + (0.02 * white)) / 1.02;
+                        lastOut = data[i];
+                        data[i] *= 2.5;
+                    } else {
+                        data[i] = (lastOut + (0.06 * white)) / 1.06;
+                        lastOut = data[i];
+                        data[i] *= 1.4;
+                    }
+                }
+
+                ambientSource = ctx.createBufferSource();
+                ambientSource.buffer = buffer;
+                ambientSource.loop = true;
+
+                ambientGain = ctx.createGain();
+                ambientGain.gain.value = vol * 0.4;
+
+                ambientSource.connect(ambientGain);
+                ambientGain.connect(ctx.destination);
+                ambientSource.start();
+            }
+
+            document.getElementById('ambient-sound-select').addEventListener('change', updateAmbientSound);
+            document.getElementById('ambient-volume-slider').addEventListener('input', () => {
+                if (ambientGain) {
+                    const vol = (parseInt(document.getElementById('ambient-volume-slider').value, 10) || 0) / 100;
+                    document.getElementById('ambient-volume-text').textContent = `${Math.round(vol * 100)}%`;
+                    ambientGain.gain.value = vol * 0.4;
+                } else {
+                    updateAmbientSound();
+                }
+            });
+
+            function getStreakStatus() {
+                const MAX_FREEZES = 3;
+                const resetCutoff = localStorage.getItem(STORAGE_KEYS.STREAK_RESET_AT) || '';
+                const keys = Object.keys(statsMap)
+                    .filter(k => (!resetCutoff || k > resetCutoff) && ((statsMap[k]?.blocks || 0) > 0 || (statsMap[k]?.minutes || 0) > 0))
+                    .sort();
+
+                if (keys.length === 0) {
+                    return { streak: 0, freezesRemaining: MAX_FREEZES, isFrozenToday: false };
+                }
+
+                const firstDate = new Date(keys[0] + 'T00:00:00');
+                const todayDate = new Date(getTodayStr(0) + 'T00:00:00');
+                const diffDays = Math.max(0, Math.round((todayDate - firstDate) / 86400000));
+
+                let streak = 0;
+                let consecutiveMisses = 0;
+                let isFrozenToday = false;
+
+                for (let offset = diffDays; offset >= 0; offset--) {
+                    const key = getTodayStr(-offset);
+                    if (resetCutoff && key <= resetCutoff) continue;
+                    const entry = statsMap[key];
+                    const hasWork = entry && ((entry.blocks || 0) > 0 || (entry.minutes || 0) > 0);
+
+                    if (hasWork) {
+                        streak += 1;
+                        consecutiveMisses = 0;
+                        if (offset === 0) isFrozenToday = false;
+                    } else if (offset === 0) {
+                        if (streak > 0 && consecutiveMisses > 0) isFrozenToday = true;
+                    } else if (streak > 0) {
+                        consecutiveMisses += 1;
+                        if (consecutiveMisses > MAX_FREEZES) {
+                            streak = 0;
+                            consecutiveMisses = 0;
+                            isFrozenToday = false;
+                        } else {
+                            isFrozenToday = true;
+                        }
+                    }
+                }
+
+                const freezesRemaining = streak > 0 ? Math.max(0, MAX_FREEZES - consecutiveMisses) : MAX_FREEZES;
+                return { streak, freezesRemaining, isFrozenToday };
+            }
+
+            function updateHeaderAndCycleUI() {
+                const currentKey = ensureTodayStats();
+                const todayData = statsMap[currentKey] || { blocks: 0, minutes: 0 };
+                const goal = Math.max(1, settings.dailyGoal || 8);
+                const pct = Math.min(100, Math.round((todayData.blocks / goal) * 100));
+                const isGoalReached = todayData.blocks >= goal;
+
+                document.getElementById('header-focus-time').textContent = `${todayData.minutes} dk`;
+                document.getElementById('header-completed-blocks').textContent = todayData.blocks;
+                document.getElementById('header-goal-blocks').textContent = goal;
+                document.getElementById('session-counter-text').textContent = `Oturum #${todayData.blocks + 1}`;
+
+                const headerPct = document.getElementById('header-goal-percent');
+                if (headerPct) {
+                    headerPct.textContent = isGoalReached ? `✓ %${pct}` : `%${pct}`;
+                    headerPct.className = isGoalReached
+                        ? 'font-mono text-[11px] font-semibold text-[#3b9c74]'
+                        : 'font-mono text-[11px] text-slate-400';
+                }
+
+                const { streak, freezesRemaining, isFrozenToday } = getStreakStatus();
+                const streakIcon = document.getElementById('header-streak-icon');
+                const streakCount = document.getElementById('header-streak-count');
+                const freezeDots = document.getElementById('header-freeze-dots');
+
+                if (streakIcon && streakCount && freezeDots) {
+                    streakCount.textContent = `${streak}g`;
+                    streakCount.className = isFrozenToday
+                        ? 'font-semibold text-sky-300'
+                        : (streak > 0 ? 'font-semibold text-white' : 'font-semibold text-slate-400');
+
+                    streakIcon.className = isFrozenToday
+                        ? 'flex items-center justify-center text-sky-400 transition-colors'
+                        : (streak > 0 ? 'flex items-center justify-center text-[#e05a47] transition-colors' : 'flex items-center justify-center text-slate-600 transition-colors');
+
+                    streakIcon.innerHTML = isFrozenToday
+                        ? `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="2" x2="12" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line><line x1="19.07" y1="4.93" x2="4.93" y2="19.07"></line></svg>`
+                        : `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2.5c.3 2.7-.9 4.7-2.6 6.3-1.4 1.3-2.4 2.7-2.4 4.7 0 2.3 1.8 4.1 4.1 4.1 2.7 0 4.9-2.2 4.9-5.1 0-2.1-1.1-4.1-2.5-5.6.2 1.4-.3 2.5-1.2 3.1.4-2.3.1-5.1-.3-7.5z"/></svg>`;
+
+                    freezeDots.title = isFrozenToday
+                        ? `Seri dondu (${freezesRemaining}/3 donma hakkı kaldı)`
+                        : `Donma hakkı: ${freezesRemaining}/3`;
+                    freezeDots.innerHTML = '';
+                    for (let i = 0; i < 3; i++) {
+                        const dot = document.createElement('span');
+                        dot.className = `w-1.5 h-1.5 rounded-full transition-colors ${i < freezesRemaining ? 'bg-sky-400' : 'bg-[#242933]'}`;
+                        freezeDots.appendChild(dot);
+                    }
+                }
+
+                const resetHeaderBtn = document.getElementById('reset-streak-header-btn');
+                if (resetHeaderBtn) {
+                    resetHeaderBtn.classList.toggle('hidden', streak === 0 && freezesRemaining === 3);
+                }
+
+                const cycleEl = document.getElementById('cycle-blocks');
+                cycleEl.innerHTML = '';
+                const interval = Math.max(2, settings.longBreakInterval || 4);
+                const filledCount = completedPomodorosInCycle % interval;
+                for (let i = 0; i < interval; i++) {
+                    const dot = document.createElement('span');
+                    dot.className = `w-2 h-2 rounded-xs transition-colors ${i < filledCount ? 'bg-[#e05a47]' : 'bg-[#242933]'}`;
+                    cycleEl.appendChild(dot);
+                }
+            }
+
+            let pendingStreakReset = false;
+            let pendingStreakTimer = null;
+
+            function resetUserStreak(triggerBtn) {
+                if (!pendingStreakReset) {
+                    pendingStreakReset = true;
+                    if (triggerBtn) {
+                        triggerBtn.dataset.origText = triggerBtn.textContent;
+                        triggerBtn.textContent = 'Emin misin?';
+                        triggerBtn.classList.add('text-rose-400', 'font-semibold');
+                    }
+                    clearTimeout(pendingStreakTimer);
+                    pendingStreakTimer = setTimeout(() => {
+                        pendingStreakReset = false;
+                        if (triggerBtn && triggerBtn.dataset.origText) {
+                            triggerBtn.textContent = triggerBtn.dataset.origText;
+                            triggerBtn.classList.remove('text-rose-400', 'font-semibold');
+                        }
+                    }, 3000);
+                    return;
+                }
+
+                clearTimeout(pendingStreakTimer);
+                pendingStreakReset = false;
+                if (triggerBtn && triggerBtn.dataset.origText) {
+                    triggerBtn.textContent = triggerBtn.dataset.origText;
+                    triggerBtn.classList.remove('text-rose-400', 'font-semibold');
+                }
+
+                localStorage.setItem(STORAGE_KEYS.STREAK_RESET_AT, getTodayStr(0));
+                updateHeaderAndCycleUI();
+                if (!statsModal.classList.contains('hidden')) renderStatsModal();
+                showToast('Seri sıfırlandı ve 3 donma hakkı yenilendi.');
+            }
+
+            document.getElementById('reset-streak-header-btn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                resetUserStreak(e.currentTarget);
+            });
+            document.getElementById('reset-streak-modal-btn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                resetUserStreak(e.currentTarget);
+            });
+
+            function updateDailyGoal(newGoal) {
+                const clamped = Math.min(30, Math.max(1, parseInt(newGoal, 10) || 8));
+                settings.dailyGoal = clamped;
+                localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+                updateHeaderAndCycleUI();
+            }
+
+            document.getElementById('dec-goal-btn').addEventListener('click', () => updateDailyGoal(settings.dailyGoal - 1));
+            document.getElementById('inc-goal-btn').addEventListener('click', () => updateDailyGoal(settings.dailyGoal + 1));
+
+            const editGoalBtn = document.getElementById('edit-goal-btn');
+            const headerGoalInput = document.getElementById('header-goal-input');
+            editGoalBtn.addEventListener('click', () => {
+                editGoalBtn.classList.add('hidden');
+                headerGoalInput.classList.remove('hidden');
+                headerGoalInput.value = settings.dailyGoal;
+                headerGoalInput.focus();
+                headerGoalInput.select();
+            });
+            function commitHeaderGoal() {
+                headerGoalInput.classList.add('hidden');
+                editGoalBtn.classList.remove('hidden');
+                updateDailyGoal(headerGoalInput.value);
+            }
+            headerGoalInput.addEventListener('blur', commitHeaderGoal);
+            headerGoalInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') { e.preventDefault(); commitHeaderGoal(); }
+                if (e.key === 'Escape') {
+                    headerGoalInput.classList.add('hidden');
+                    editGoalBtn.classList.remove('hidden');
+                }
+            });
+
+            function renderSessionHistory() {
+                const listEl = document.getElementById('session-history-list');
+                const emptyEl = document.getElementById('empty-history-msg');
+                const clearBtn = document.getElementById('clear-history-btn');
+
+                listEl.innerHTML = '';
+                const hasItems = sessionHistory.length > 0;
+                emptyEl.classList.toggle('hidden', hasItems);
+                clearBtn.classList.toggle('hidden', !hasItems);
+
+                sessionHistory.slice(0, 20).forEach(item => {
+                    const li = document.createElement('li');
+                    li.className = 'flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-[#0b0d10] border border-[#1c2028] text-xs';
+                    li.innerHTML = `
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color: ${item.color || '#e05a47'};"></span>
+                            <span class="text-slate-300 truncate">${item.label}</span>
+                        </div>
+                        <span class="font-mono text-[11px] text-slate-500 shrink-0">${item.time} · ${item.minutes} dk</span>
+                    `;
+                    listEl.appendChild(li);
+                });
+            }
+
+            document.getElementById('clear-history-btn').addEventListener('click', () => {
+                sessionHistory = [];
+                localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(sessionHistory));
+                renderSessionHistory();
+            });
+
+            function updateTimerDisplay() {
+                const mins = Math.floor(timeLeft / 60);
+                const secs = timeLeft % 60;
+                const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+                document.getElementById('time-display').textContent = formatted;
+                document.title = `${formatted} · Odaklan`;
+
+                const inlineInput = document.getElementById('inline-duration-input');
+                if (inlineInput && document.activeElement !== inlineInput) {
+                    inlineInput.value = settings[currentMode] || 25;
+                }
+
+                const ring = document.getElementById('progress-ring');
+                const ratio = totalDuration > 0 ? Math.max(0, Math.min(1, timeLeft / totalDuration)) : 0;
+                ring.style.strokeDashoffset = CIRCLE_CIRCUMFERENCE * (1 - ratio);
+            }
+
+            function setCurrentModeMinutes(newMinutes) {
+                const maxMins = currentMode === 'pomodoro' ? 180 : 90;
+                const clamped = Math.min(maxMins, Math.max(1, parseInt(newMinutes, 10) || (settings[currentMode] || 25)));
+                settings[currentMode] = clamped;
+                localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+                updateModeTabLabels();
+                resetTimer();
+            }
+
+            document.getElementById('dec-mode-mins-btn').addEventListener('click', () => setCurrentModeMinutes((settings[currentMode] || 25) - 1));
+            document.getElementById('inc-mode-mins-btn').addEventListener('click', () => setCurrentModeMinutes((settings[currentMode] || 25) + 1));
+
+            const inlineDurationInput = document.getElementById('inline-duration-input');
+            inlineDurationInput.addEventListener('change', () => setCurrentModeMinutes(inlineDurationInput.value));
+            inlineDurationInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    setCurrentModeMinutes(inlineDurationInput.value);
+                    inlineDurationInput.blur();
+                } else if (e.key === 'Escape') {
+                    inlineDurationInput.value = settings[currentMode] || 25;
+                    inlineDurationInput.blur();
+                }
+            });
+
+            function updatePlayPauseUI() {
+                document.getElementById('icon-play').classList.toggle('hidden', isRunning);
+                document.getElementById('icon-pause').classList.toggle('hidden', !isRunning);
+                document.getElementById('toggle-btn-label').textContent = isRunning ? 'Duraklat' : 'Başlat';
+            }
+
+            function startTimer() {
+                if (isRunning) return;
+                isRunning = true;
+                updatePlayPauseUI();
+                timerInterval = setInterval(() => {
+                    if (timeLeft > 0) {
+                        timeLeft--;
+                        updateTimerDisplay();
+                    } else {
+                        handleSessionComplete();
+                    }
+                }, 1000);
+            }
+
+            function pauseTimer() {
+                isRunning = false;
+                clearInterval(timerInterval);
+                timerInterval = null;
+                updatePlayPauseUI();
+            }
+
+            function resetTimer() {
+                pauseTimer();
+                totalDuration = (settings[currentMode] || 25) * 60;
+                timeLeft = totalDuration;
+                updateTimerDisplay();
+            }
+
+            function switchMode(mode, autoStart = false) {
+                pauseTimer();
+                currentMode = mode;
+                const cfg = MODE_CONFIG[mode] || MODE_CONFIG.pomodoro;
+
+                document.getElementById('mode-status-text').textContent = cfg.label;
+                document.getElementById('progress-ring').style.stroke = cfg.color;
+                document.getElementById('toggle-timer-btn').style.backgroundColor = cfg.color;
+                document.getElementById('brand-indicator').style.backgroundColor = cfg.color;
+
+                document.querySelectorAll('.mode-tab').forEach(tab => {
+                    const active = tab.dataset.mode === mode;
+                    tab.className = active
+                        ? 'mode-tab py-1.5 px-2 rounded-md text-xs font-medium transition-all duration-200 bg-[#181c22] text-white'
+                        : 'mode-tab py-1.5 px-2 rounded-md text-xs font-medium transition-all duration-200 text-slate-400 hover:text-white';
+                });
+
+                totalDuration = (settings[mode] || 25) * 60;
+                timeLeft = totalDuration;
+                updateTimerDisplay();
+
+                if (autoStart) startTimer();
+            }
+
+            function handleSessionComplete(isSkipped = false) {
+                pauseTimer();
+
+                const nowStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+                const plannedMins = settings[currentMode] || 25;
+                const elapsedSeconds = Math.max(0, totalDuration - timeLeft);
+                const actualMins = isSkipped ? Math.floor(elapsedSeconds / 60) : plannedMins;
+
+                if (!isSkipped) playAcousticBell();
+
+                if (currentMode === 'pomodoro') {
+                    if (!isSkipped || actualMins > 0) {
+                        const currentKey = ensureTodayStats();
+                        if (localStorage.getItem(STORAGE_KEYS.STREAK_RESET_AT) === currentKey) {
+                            localStorage.setItem(STORAGE_KEYS.STREAK_RESET_AT, getTodayStr(-1));
+                        }
+                        statsMap[currentKey].minutes += actualMins;
+                        if (!isSkipped) {
+                            statsMap[currentKey].blocks += 1;
+                            completedPomodorosInCycle += 1;
+                        }
+                        localStorage.setItem(STORAGE_KEYS.STATS, JSON.stringify(statsMap));
+
+                        sessionHistory.unshift({
+                            label: isSkipped ? 'Odak (Kısmi)' : 'Odak Oturumu',
+                            minutes: actualMins,
+                            time: nowStr,
+                            color: MODE_CONFIG.pomodoro.color
+                        });
+                        localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(sessionHistory));
+                        renderSessionHistory();
+                        updateHeaderAndCycleUI();
+                    }
+
+                    const isLong = !isSkipped && (completedPomodorosInCycle % Math.max(2, settings.longBreakInterval) === 0);
+                    switchMode(isLong ? 'longBreak' : 'shortBreak', !isSkipped && settings.autoStartBreaks);
+                } else {
+                    if (!isSkipped || actualMins > 0) {
+                        sessionHistory.unshift({
+                            label: currentMode === 'longBreak' ? 'Uzun Mola' : 'Kısa Mola',
+                            minutes: actualMins,
+                            time: nowStr,
+                            color: MODE_CONFIG[currentMode].color
+                        });
+                        localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(sessionHistory));
+                        renderSessionHistory();
+                    }
+                    switchMode('pomodoro', !isSkipped && settings.autoStartPomodoros);
+                }
+            }
+
+            const ytFormError = document.getElementById('yt-form-error');
+            const ytSubjectSelect = document.getElementById('yt-subject-select');
+            const ytCustomSubjectRow = document.getElementById('yt-custom-subject-row');
+            const ytCustomSubjectInput = document.getElementById('yt-custom-subject-input');
+
+            function parseYouTubeUrl(rawUrl) {
+                if (!rawUrl || typeof rawUrl !== 'string') return null;
+                let input = rawUrl.trim();
+                if (!input) return null;
+
+                if (/^(PL|OLAK5uy_|UU|LL|FL)[a-zA-Z0-9_-]{10,}$/.test(input)) {
+                    return {
+                        type: 'playlist',
+                        listId: input,
+                        videoId: null,
+                        canonicalUrl: `https://www.youtube.com/playlist?list=${input}`
+                    };
+                }
+
+                if (!/^https?:\/\//i.test(input)) input = 'https://' + input;
+
+                try {
+                    const urlObj = new URL(input);
+                    const host = urlObj.hostname.replace(/^www\./, '').toLowerCase();
+                    if (!['youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'].includes(host)) return null;
+
+                    const listId = urlObj.searchParams.get('list');
+                    let videoId = urlObj.searchParams.get('v');
+
+                    if (!videoId && host === 'youtu.be') videoId = urlObj.pathname.replace(/^\//, '').split('/')[0] || null;
+                    if (!videoId && urlObj.pathname.startsWith('/shorts/')) videoId = urlObj.pathname.split('/')[2] || null;
+                    if (!videoId && urlObj.pathname.startsWith('/embed/')) {
+                        const seg = urlObj.pathname.split('/')[2];
+                        if (seg && seg !== 'videoseries') videoId = seg;
+                    }
+
+                    if (listId) {
+                        return {
+                            type: 'playlist',
+                            listId,
+                            videoId: videoId || null,
+                            canonicalUrl: videoId
+                                ? `https://www.youtube.com/watch?v=${videoId}&list=${listId}`
+                                : `https://www.youtube.com/playlist?list=${listId}`
+                        };
+                    }
+
+                    if (videoId) {
+                        return {
+                            type: 'video',
+                            listId: null,
+                            videoId,
+                            canonicalUrl: `https://www.youtube.com/watch?v=${videoId}`
+                        };
+                    }
+                } catch (e) {
+                    return null;
+                }
+                return null;
+            }
+
+            function openInYouTube(item) {
+                if (!item) return;
+                const targetUrl = item.url || (
+                    item.listId
+                        ? `https://www.youtube.com/playlist?list=${item.listId}`
+                        : `https://www.youtube.com/watch?v=${item.videoId}`
+                );
+                window.open(targetUrl, '_blank', 'noopener,noreferrer');
+            }
+
+            function moveYtPlaylist(index, direction) {
+                const targetIdx = index + direction;
+                if (index < 0 || targetIdx < 0 || targetIdx >= ytPlaylists.length) return;
+                const temp = ytPlaylists[index];
+                ytPlaylists[index] = ytPlaylists[targetIdx];
+                ytPlaylists[targetIdx] = temp;
+                saveYtPlaylists();
+                renderYtPlaylists();
+            }
+
+            function saveYtSubjects() {
+                localStorage.setItem('odaklan_yt_subjects_v1', JSON.stringify(ytSubjects));
+            }
+
+            function renderYtSubjectSelect() {
+                if (!ytSubjectSelect) return;
+                const prevVal = ytSubjectSelect.value;
+                ytSubjectSelect.innerHTML = '';
+
+                ytSubjects.forEach(subj => {
+                    const opt = document.createElement('option');
+                    opt.value = subj;
+                    opt.textContent = subj;
+                    opt.className = 'bg-[#13161b]';
+                    ytSubjectSelect.appendChild(opt);
+                });
+
+                const customOpt = document.createElement('option');
+                customOpt.value = '__new__';
+                customOpt.textContent = '+ Yeni Ders Ekle...';
+                customOpt.className = 'bg-[#13161b] text-[#e05a47]';
+                ytSubjectSelect.appendChild(customOpt);
+
+                if (prevVal && ytSubjects.includes(prevVal)) {
+                    ytSubjectSelect.value = prevVal;
+                } else if (activeYtSubjectFilter !== 'Tümü' && ytSubjects.includes(activeYtSubjectFilter)) {
+                    ytSubjectSelect.value = activeYtSubjectFilter;
+                }
+            }
+
+            ytSubjectSelect.addEventListener('change', () => {
+                if (ytSubjectSelect.value === '__new__') {
+                    ytCustomSubjectRow.classList.remove('hidden');
+                    ytCustomSubjectRow.classList.add('flex');
+                    ytCustomSubjectInput.focus();
+                } else {
+                    ytCustomSubjectRow.classList.add('hidden');
+                    ytCustomSubjectRow.classList.remove('flex');
+                }
+            });
+
+            function addNewCustomYtSubject() {
+                const name = (ytCustomSubjectInput.value || '').trim();
+                if (!name) return;
+                if (!ytSubjects.some(s => s.toLowerCase() === name.toLowerCase())) {
+                    ytSubjects.push(name);
+                    saveYtSubjects();
+                }
+                const matched = ytSubjects.find(s => s.toLowerCase() === name.toLowerCase()) || name;
+                ytCustomSubjectInput.value = '';
+                ytCustomSubjectRow.classList.add('hidden');
+                ytCustomSubjectRow.classList.remove('flex');
+                renderYtSubjectSelect();
+                ytSubjectSelect.value = matched;
+                renderYtPlaylists();
+            }
+
+            document.getElementById('yt-save-custom-subject-btn').addEventListener('click', addNewCustomYtSubject);
+            document.getElementById('yt-cancel-custom-subject-btn').addEventListener('click', () => {
+                ytCustomSubjectInput.value = '';
+                ytCustomSubjectRow.classList.add('hidden');
+                ytCustomSubjectRow.classList.remove('flex');
+                if (ytSubjectSelect) ytSubjectSelect.value = ytSubjects[0] || 'Matematik';
+            });
+            ytCustomSubjectInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') { e.preventDefault(); addNewCustomYtSubject(); }
+            });
+
+            function saveYtPlaylists() {
+                localStorage.setItem(STORAGE_KEYS.YT_PLAYLISTS, JSON.stringify(ytPlaylists));
+                if (activeYtId) localStorage.setItem(STORAGE_KEYS.YT_ACTIVE, activeYtId);
+                else localStorage.removeItem(STORAGE_KEYS.YT_ACTIVE);
+            }
+
+            function renderYtSubjectTabs() {
+                const tabsEl = document.getElementById('yt-subject-tabs');
+                if (!tabsEl) return;
+                tabsEl.innerHTML = '';
+
+                const SUBJECT_COLORS = {
+                    'Tümü': '#e05a47',
+                    'Matematik': '#f59e0b',
+                    'Geometri': '#10b981',
+                    'Türkçe & Edebiyat': '#ec4899',
+                    'Tarih': '#f97316',
+                    'Coğrafya': '#06b6d4',
+                    'Fizik': '#6366f1',
+                    'Kimya': '#8b5cf6',
+                    'Biyoloji': '#22c55e'
+                };
+
+                function createSubjectCard(label, count, isActive, onClick) {
+                    const accent = SUBJECT_COLORS[label] || '#38bdf8';
+                    const card = document.createElement('button');
+                    card.type = 'button';
+                    card.className = `group text-left px-3 py-2.5 rounded-lg border transition-all flex items-center justify-between gap-2 ${
+                        isActive
+                            ? 'bg-[#1a1f28] border-[#e05a47] shadow-sm ring-1 ring-[#e05a47]/30'
+                            : 'bg-[#0b0d10]/90 hover:bg-[#161a22] border-[#242933] hover:border-[#374151]'
+                    }`;
+
+                    card.innerHTML = `
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-2.5 h-2.5 rounded-sm shrink-0 transition-transform group-hover:scale-110" style="background-color: ${accent};"></span>
+                            <span class="text-xs font-semibold truncate ${isActive ? 'text-white' : 'text-slate-200 group-hover:text-white'}">${label}</span>
+                        </div>
+                        <span class="px-1.5 py-0.5 rounded-md font-mono text-[11px] font-semibold shrink-0 ${
+                            isActive
+                                ? 'bg-[#e05a47] text-white'
+                                : 'bg-[#181c22] text-slate-400 border border-[#242933]'
+                        }">${count}</span>
+                    `;
+                    card.addEventListener('click', onClick);
+                    return card;
+                }
+
+                tabsEl.appendChild(
+                    createSubjectCard('Tümü', ytPlaylists.length, activeYtSubjectFilter === 'Tümü', () => {
+                        activeYtSubjectFilter = 'Tümü';
+                        renderYtPlaylists();
+                    })
+                );
+
+                const allSubjects = [...new Set([...ytSubjects, ...ytPlaylists.map(p => p.subject || (ytSubjects[0] || 'Matematik'))])];
+
+                allSubjects.forEach(subj => {
+                    const count = ytPlaylists.filter(p => (p.subject || (ytSubjects[0] || 'Matematik')) === subj).length;
+                    tabsEl.appendChild(
+                        createSubjectCard(subj, count, activeYtSubjectFilter === subj, () => {
+                            activeYtSubjectFilter = subj;
+                            if (ytSubjectSelect && ytSubjects.includes(subj)) ytSubjectSelect.value = subj;
+                            renderYtPlaylists();
+                        })
+                    );
+                });
+            }
+
+            function renderYtPlaylists() {
+                renderYtSubjectTabs();
+
+                const listEl = document.getElementById('yt-playlist-list');
+                const emptyEl = document.getElementById('yt-empty-state');
+                const badgeEl = document.getElementById('yt-count-badge');
+
+                const q = (ytSearchQuery || '').trim().toLowerCase();
+                const filtered = ytPlaylists.filter(p => {
+                    const itemSubject = p.subject || (ytSubjects[0] || 'Matematik');
+                    if (activeYtSubjectFilter !== 'Tümü' && itemSubject !== activeYtSubjectFilter) return false;
+                    if (!q) return true;
+                    return (
+                        (p.title || '').toLowerCase().includes(q) ||
+                        itemSubject.toLowerCase().includes(q) ||
+                        (p.listId || '').toLowerCase().includes(q) ||
+                        (p.videoId || '').toLowerCase().includes(q)
+                    );
+                });
+
+                badgeEl.textContent = filtered.length;
+                listEl.innerHTML = '';
+                emptyEl.classList.toggle('hidden', filtered.length > 0);
+
+                filtered.forEach((item) => {
+                    const realIndex = ytPlaylists.findIndex(p => p.id === item.id);
+                    const isSelected = item.id === activeYtId;
+                    const itemSubject = item.subject || (ytSubjects[0] || 'Matematik');
+
+                    const li = document.createElement('li');
+                    li.className = `group rounded-lg p-2.5 border transition-all cursor-pointer ${
+                        isSelected
+                            ? 'bg-[#181c22] border-[#e05a47]/60'
+                            : 'bg-[#0b0d10] border-[#242933] hover:border-[#343b49]'
+                    }`;
+
+                    li.addEventListener('click', (e) => {
+                        if (e.target.closest('button') || e.target.closest('input') || e.target.closest('select')) return;
+                        activeYtId = item.id;
+                        saveYtPlaylists();
+                        renderYtPlaylists();
+                        openInYouTube(item);
+                    });
+
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center justify-between gap-2';
+
+                    const leftInfo = document.createElement('div');
+                    leftInfo.className = 'flex items-center gap-2 min-w-0 flex-1';
+
+                    const indicator = document.createElement('span');
+                    indicator.className = `w-1.5 h-1.5 rounded-full shrink-0 ${isSelected ? 'bg-[#e05a47]' : 'bg-slate-600'}`;
+
+                    const textWrap = document.createElement('div');
+                    textWrap.className = 'min-w-0 flex-1';
+
+                    const titleEl = document.createElement('div');
+                    titleEl.textContent = item.title;
+                    titleEl.className = `text-xs font-semibold truncate ${isSelected ? 'text-white' : 'text-slate-200'}`;
+
+                    const metaRow = document.createElement('div');
+                    metaRow.className = 'flex items-center gap-2 mt-1';
+
+                    const subjectTag = document.createElement('span');
+                    subjectTag.textContent = itemSubject;
+                    subjectTag.className = 'px-2 py-0.5 rounded-md bg-[#181c22] border border-[#2e3542] text-[11px] font-semibold text-slate-200 truncate max-w-[150px]';
+
+                    const subEl = document.createElement('span');
+                    subEl.textContent = item.type === 'playlist' ? 'Oynatma Listesi' : 'Video';
+                    subEl.className = 'text-[11px] font-mono text-slate-500';
+
+                    metaRow.appendChild(subjectTag);
+                    metaRow.appendChild(subEl);
+
+                    textWrap.appendChild(titleEl);
+                    textWrap.appendChild(metaRow);
+                    leftInfo.appendChild(indicator);
+                    leftInfo.appendChild(textWrap);
+
+                    const actions = document.createElement('div');
+                    actions.className = 'flex items-center gap-0.5 opacity-65 group-hover:opacity-100 transition-opacity shrink-0';
+
+                    const moveSubjBtn = document.createElement('button');
+                    moveSubjBtn.type = 'button';
+                    moveSubjBtn.title = 'Ders değiştir';
+                    moveSubjBtn.className = 'p-1 text-slate-400 hover:text-white';
+                    moveSubjBtn.innerHTML = '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>';
+                    moveSubjBtn.addEventListener('click', () => {
+                        const inlineSelect = document.createElement('select');
+                        inlineSelect.className = 'bg-[#0b0d10] border border-[#e05a47] rounded px-1.5 py-0.5 text-[10px] text-white focus:outline-none';
+                        ytSubjects.forEach(s => {
+                            const o = document.createElement('option');
+                            o.value = s;
+                            o.textContent = s;
+                            if (s === itemSubject) o.selected = true;
+                            inlineSelect.appendChild(o);
+                        });
+                        subjectTag.replaceWith(inlineSelect);
+                        inlineSelect.focus();
+
+                        const commitSubjectChange = () => {
+                            item.subject = inlineSelect.value || itemSubject;
+                            saveYtPlaylists();
+                            renderYtPlaylists();
+                        };
+                        inlineSelect.addEventListener('change', commitSubjectChange);
+                        inlineSelect.addEventListener('blur', commitSubjectChange);
+                    });
+
+                    const editBtn = document.createElement('button');
+                    editBtn.type = 'button';
+                    editBtn.title = 'Adını düzenle';
+                    editBtn.className = 'p-1 text-slate-400 hover:text-white';
+                    editBtn.innerHTML = '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>';
+                    editBtn.addEventListener('click', () => {
+                        const inlineInput = document.createElement('input');
+                        inlineInput.type = 'text';
+                        inlineInput.value = item.title;
+                        inlineInput.className = 'w-full bg-[#0b0d10] border border-[#e05a47] rounded px-1.5 py-0.5 text-xs text-white focus:outline-none';
+                        titleEl.replaceWith(inlineInput);
+                        inlineInput.focus();
+                        inlineInput.select();
+
+                        const commitRename = () => {
+                            const updated = inlineInput.value.trim();
+                            if (updated) {
+                                item.title = updated;
+                                saveYtPlaylists();
+                            }
+                            renderYtPlaylists();
+                        };
+                        inlineInput.addEventListener('keydown', (ev) => {
+                            if (ev.key === 'Enter') { ev.preventDefault(); commitRename(); }
+                            else if (ev.key === 'Escape') renderYtPlaylists();
+                        });
+                        inlineInput.addEventListener('blur', commitRename);
+                    });
+
+                    const upBtn = document.createElement('button');
+                    upBtn.type = 'button';
+                    upBtn.title = 'Yukarı taşı';
+                    upBtn.className = 'p-1 text-slate-400 hover:text-white disabled:opacity-30';
+                    upBtn.disabled = realIndex === 0;
+                    upBtn.innerHTML = '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"></polyline></svg>';
+                    upBtn.addEventListener('click', () => moveYtPlaylist(realIndex, -1));
+
+                    const downBtn = document.createElement('button');
+                    downBtn.type = 'button';
+                    downBtn.title = 'Aşağı taşı';
+                    downBtn.className = 'p-1 text-slate-400 hover:text-white disabled:opacity-30';
+                    downBtn.disabled = realIndex === ytPlaylists.length - 1;
+                    downBtn.innerHTML = '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+                    downBtn.addEventListener('click', () => moveYtPlaylist(realIndex, 1));
+
+                    const delBtn = document.createElement('button');
+                    delBtn.type = 'button';
+                    delBtn.title = 'Listeyi sil';
+                    delBtn.className = 'p-1 text-slate-400 hover:text-rose-400';
+                    delBtn.innerHTML = '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+                    delBtn.addEventListener('click', () => {
+                        ytPlaylists = ytPlaylists.filter(p => p.id !== item.id);
+                        if (activeYtId === item.id) activeYtId = ytPlaylists[0] ? ytPlaylists[0].id : null;
+                        saveYtPlaylists();
+                        renderYtPlaylists();
+                    });
+
+                    actions.appendChild(moveSubjBtn);
+                    actions.appendChild(editBtn);
+                    actions.appendChild(upBtn);
+                    actions.appendChild(downBtn);
+                    actions.appendChild(delBtn);
+
+                    row.appendChild(leftInfo);
+                    row.appendChild(actions);
+                    li.appendChild(row);
+                    listEl.appendChild(li);
+                });
+            }
+
+            document.getElementById('yt-add-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const urlInput = document.getElementById('yt-url-input');
+                const titleInput = document.getElementById('yt-title-input');
+
+                ytFormError.classList.add('hidden');
+                const parsed = parseYouTubeUrl(urlInput.value);
+                if (!parsed) {
+                    ytFormError.textContent = 'Geçerli bir YouTube liste veya video bağlantısı girin.';
+                    ytFormError.classList.remove('hidden');
+                    return;
+                }
+
+                const chosenSubject = (ytSubjectSelect.value && ytSubjectSelect.value !== '__new__')
+                    ? ytSubjectSelect.value
+                    : (ytSubjects[0] || 'Matematik');
+
+                const customTitle = titleInput.value.trim();
+                const newEntry = {
+                    id: 'yt-' + Date.now(),
+                    title: customTitle || `${chosenSubject} Listesi #${ytPlaylists.length + 1}`,
+                    subject: chosenSubject,
+                    type: parsed.type,
+                    listId: parsed.listId,
+                    videoId: parsed.videoId,
+                    url: parsed.canonicalUrl
+                };
+
+                ytPlaylists.unshift(newEntry);
+                activeYtId = newEntry.id;
+                urlInput.value = '';
+                titleInput.value = '';
+                saveYtPlaylists();
+                renderYtPlaylists();
+            });
+
+            document.getElementById('yt-search-input').addEventListener('input', (e) => {
+                ytSearchQuery = e.target.value;
+                renderYtPlaylists();
+            });
+
+            const YKS_CURRICULUM = {
+                TYT: [
+                    {
+                        id: 'tyt-turkce',
+                        name: 'TYT Türkçe',
+                        topics: [
+                            'Sözcükte Anlam', 'Söz Yorumu ve Deyimler - Atasözleri', 'Cümlede Anlam',
+                            'Paragrafta Anlatım Teknikleri ve Düşünceyi Geliştirme Yolları', 'Paragrafta Yapı',
+                            'Paragrafta Ana Düşünce ve Yardımcı Düşünceler', 'Ses Bilgisi', 'Yazım Kuralları',
+                            'Noktalama İşaretleri', 'Sözcükte Yapı ve Ekler', 'İsimler ve İsim Tamlamaları',
+                            'Sıfatlar ve Sıfat Tamlamaları', 'Zamirler', 'Zarflar', 'Edat, Bağlaç ve Ünlem',
+                            'Fiiller', 'Fiilde Yapı', 'Fiilimsiler', 'Fiilde Çatı', 'Cümlenin Ögeleri',
+                            'Cümle Türleri', 'Anlatım Bozuklukları'
+                        ]
+                    },
+                    {
+                        id: 'tyt-matematik',
+                        name: 'TYT Matematik',
+                        topics: [
+                            'Temel Kavramlar', 'Sayı Basamakları', 'Bölme ve Bölünebilme Kuralları',
+                            'EBOB - EKOK', 'Rasyonel Sayılar', 'Basit Eşitsizlikler', 'Mutlak Değer',
+                            'Üslü Sayılar', 'Köklü Sayılar', 'Çarpanlara Ayırma', 'Oran - Orantı',
+                            'Denklem Çözme', 'Sayı ve Kesir Problemleri', 'Yaş Problemleri',
+                            'İşçi Problemleri', 'Hareket Problemleri', 'Yüzde, Kâr - Zarar ve Faiz Problemleri',
+                            'Karışım Problemleri', 'Grafik ve Tablo Okuma Problemleri', 'Rutin Olmayan Problemler',
+                            'Kümeler ve Kartezyen Çarpım', 'Mantık', 'Fonksiyonlar', 'Polinomlar',
+                            'İkinci Dereceden Denklemler', 'Permütasyon', 'Kombinasyon', 'Binom Açılımı',
+                            'Olasılık', 'Veri ve İstatistik'
+                        ]
+                    },
+                    {
+                        id: 'tyt-geometri',
+                        name: 'TYT Geometri',
+                        topics: [
+                            'Doğruda ve Üçgende Açılar', 'Dik ve Özel Üçgenler', 'İkizkenar ve Eşkenar Üçgen',
+                            'Açıortay ve Kenarortay', 'Üçgende Eşlik ve Benzerlik', 'Üçgende Alan',
+                            'Açı - Kenar Bağıntıları', 'Çokgenler', 'Özel Dörtgenler', 'Dikdörtgen ve Kare',
+                            'Yamuk', 'Çemberde Açı ve Uzunluk', 'Dairede Çevre ve Alan', 'Katı Cisimler',
+                            'Noktanın ve Doğrunun Analitik İncelenmesi'
+                        ]
+                    },
+                    {
+                        id: 'tyt-tarih',
+                        name: 'TYT Tarih',
+                        topics: [
+                            'Tarih ve Zaman', 'İnsanlığın İlk Dönemleri', 'Orta Çağ’da Dünya',
+                            'İlk ve Orta Çağlarda Türk Dünyası', 'İslam Medeniyetinin Doğuşu',
+                            'Türklerin İslamiyet’i Kabulü ve İlk Türk-İslam Devletleri',
+                            'Yerleşme ve Devletleşme Sürecinde Selçuklu Türkiyesi',
+                            'Beylikten Devlete Osmanlı Siyaseti (1302-1453)',
+                            'Devletleşme Sürecinde Savaşçılar ve Askerler', 'Beylikten Devlete Osmanlı Medeniyeti',
+                            'Dünya Gücü Osmanlı (1453-1595)', 'Sultan ve Osmanlı Merkez Teşkilatı',
+                            'Klasik Çağda Osmanlı Toplum Düzeni', 'Değişen Dünya Dengeleri Karşısında Osmanlı Siyaseti',
+                            'Değişim Çağında Avrupa ve Osmanlı', 'Uluslararası İlişkilerde Denge Stratejisi',
+                            'Devrimler Çağında Değişen Devlet-Toplum İlişkileri', 'Sermaye ve Emek',
+                            'XIX ve XX. Yüzyılda Değişen Gündelik Hayat', 'XX. Yüzyıl Başlarında Osmanlı Devleti ve Dünya',
+                            'Millî Mücadele', 'Atatürkçülük ve Türk İnkılabı'
+                        ]
+                    },
+                    {
+                        id: 'tyt-cografya',
+                        name: 'TYT Coğrafya',
+                        topics: [
+                            'Doğa ve İnsan', 'Dünya’nın Şekli ve Hareketleri', 'Coğrafi Konum', 'Harita Bilgisi',
+                            'Atmosfer ve Sıcaklık', 'İklimler', 'Türkiye’nin İklimi ve Bitki Örtüsü',
+                            'İç Kuvvetler ve Yer Şekilleri', 'Dış Kuvvetler ve Yer Şekilleri',
+                            'Su Kaynakları, Toprak ve Bitki Varlığı', 'Türkiye’de Yer Şekilleri, Su, Toprak ve Bitki',
+                            'Nüfus ve Nüfus Piramitleri', 'Türkiye’de Nüfus ve Yerleşme',
+                            'Göç ve Yerleşme Tipleri', 'Ekonomik Faaliyetlerin Sınıflandırılması',
+                            'Bölgeler ve Ülkeler', 'Uluslararası Ulaşım Hatları', 'Çevre ve Toplum', 'Doğal Afetler'
+                        ]
+                    },
+                    {
+                        id: 'tyt-felsefe',
+                        name: 'TYT Felsefe',
+                        topics: [
+                            'Felsefeyi Tanıma', 'Felsefe ile Düşünme', 'Varlık Felsefesi', 'Bilgi Felsefesi',
+                            'Bilim Felsefesi', 'Ahlak Felsefesi', 'Din Felsefesi', 'Siyaset Felsefesi',
+                            'Sanat Felsefesi', 'MÖ 6. Yüzyıl - MS 2. Yüzyıl Felsefesi',
+                            'MS 2. Yüzyıl - MS 15. Yüzyıl Felsefesi', '15. Yüzyıl - 17. Yüzyıl Felsefesi',
+                            '18. Yüzyıl - 19. Yüzyıl Felsefesi', '20. Yüzyıl Felsefesi'
+                        ]
+                    },
+                    {
+                        id: 'tyt-din',
+                        name: 'TYT Din Kültürü',
+                        topics: [
+                            'Bilgi ve İnanç', 'Din ve İslam', 'İslam ve İbadet', 'Gençlik ve Değerler',
+                            'Gönül Coğrafyamız', 'Allah - İnsan İlişkisi', 'Hz. Muhammed ve Gençlik',
+                            'Din ve Hayat', 'Ahlaki Tutum ve Davranışlar',
+                            'İslam Düşüncesinde İtikadi, Siyasi ve Fıkhi Yorumlar',
+                            'İslam Düşüncesinde Tasavvufi Yorumlar', 'Güncel Dini Meseleler',
+                            'Hint ve Çin Dinleri', 'Yahudilik ve Hristiyanlık'
+                        ]
+                    },
+                    {
+                        id: 'tyt-fizik',
+                        name: 'TYT Fizik',
+                        topics: [
+                            'Fizik Bilimine Giriş', 'Madde ve Özellikleri', 'Hareket ve Kuvvet',
+                            'İş, Güç ve Enerji', 'Isı, Sıcaklık ve Genleşme', 'Elektrostatik',
+                            'Elektrik ve Manyetizma', 'Basınç', 'Kaldırma Kuvveti', 'Dalgalar', 'Optik'
+                        ]
+                    },
+                    {
+                        id: 'tyt-kimya',
+                        name: 'TYT Kimya',
+                        topics: [
+                            'Kimya Bilimi', 'Atom ve Periyodik Sistem', 'Kimyasal Türler Arası Etkileşimler',
+                            'Maddenin Halleri', 'Doğa ve Kimya', 'Kimyanın Temel Kanunları ve Hesaplamalar',
+                            'Karışımlar', 'Asitler, Bazlar ve Tuzlar', 'Kimya Her Yerde'
+                        ]
+                    },
+                    {
+                        id: 'tyt-biyoloji',
+                        name: 'TYT Biyoloji',
+                        topics: [
+                            'Yaşam Bilimi Biyoloji', 'Hücre', 'Canlılar Dünyası', 'Hücre Bölünmeleri',
+                            'Mayoz ve Eşeyli Üreme', 'Kalıtımın Genel İlkeleri', 'Ekosistem Ekolojisi ve Çevre'
+                        ]
+                    }
+                ],
+                AYT: [
+                    {
+                        id: 'ayt-edebiyat',
+                        name: 'AYT Türk Dili ve Edebiyatı',
+                        topics: [
+                            'Anlam Bilgisi', 'Edebiyatın Sanat ve Bilimle İlişkisi', 'Şiir Bilgisi',
+                            'Edebî Sanatlar', 'İslamiyet Öncesi Türk Edebiyatı', 'Geçiş Dönemi Eserleri',
+                            'Halk Edebiyatı', 'Divan Edebiyatı', 'Edebî Akımlar', 'Tanzimat Edebiyatı',
+                            'Servetifünun ve Fecriati Edebiyatı', 'Millî Edebiyat Dönemi',
+                            'Cumhuriyet Dönemi Türk Şiiri', 'Cumhuriyet Dönemi Hikâye ve Romanı',
+                            'Geleneksel ve Modern Türk Tiyatrosu', 'Öğretici Metinler',
+                            'Dünya Edebiyatı ve Türk Dünyası Edebiyatı'
+                        ]
+                    },
+                    {
+                        id: 'ayt-matematik',
+                        name: 'AYT Matematik',
+                        topics: [
+                            'Temel Kavramlar ve Sayı Kümeleri', 'Bölme, Bölünebilme, EBOB - EKOK',
+                            'Birinci Dereceden Denklemler, Eşitsizlikler ve Mutlak Değer',
+                            'Üslü ve Köklü İfadeler, Çarpanlara Ayırma', 'Mantık', 'Kümeler',
+                            'Fonksiyonlar ve Uygulamaları', 'Polinomlar',
+                            'İkinci Dereceden Denklemler ve Karmaşık Sayılar', 'Parabol',
+                            'İkinci Dereceden Eşitsizlikler', 'Permütasyon, Kombinasyon, Binom ve Olasılık',
+                            'Trigonometri', 'Üstel ve Logaritmik Fonksiyonlar', 'Diziler',
+                            'Limit ve Süreklilik', 'Türev Alma Kuralları', 'Türevin Uygulamaları',
+                            'Belirsiz İntegral', 'Belirli İntegral ve Alan'
+                        ]
+                    },
+                    {
+                        id: 'ayt-geometri',
+                        name: 'AYT Geometri',
+                        topics: [
+                            'Üçgenler', 'Çokgenler ve Özel Dörtgenler', 'Çemberde Açı ve Uzunluk',
+                            'Dairede Çevre ve Alan', 'Noktanın ve Doğrunun Analitik İncelenmesi',
+                            'Dönüşüm Geometrisi', 'Çemberin Analitik İncelenmesi', 'Katı Cisimler'
+                        ]
+                    },
+                    {
+                        id: 'ayt-tarih1',
+                        name: 'AYT Tarih-1',
+                        topics: [
+                            'Tarih ve Zaman', 'İnsanlığın İlk Dönemleri', 'Orta Çağ’da Dünya',
+                            'İlk ve Orta Çağlarda Türk Dünyası', 'İslam Medeniyetinin Doğuşu',
+                            'Türklerin İslamiyet’i Kabulü ve İlk Türk-İslam Devletleri',
+                            'Yerleşme ve Devletleşme Sürecinde Selçuklu Türkiyesi',
+                            'Beylikten Devlete Osmanlı Siyaseti (1302-1453)',
+                            'Devletleşme Sürecinde Savaşçılar ve Askerler', 'Beylikten Devlete Osmanlı Medeniyeti',
+                            'Dünya Gücü Osmanlı (1453-1595)', 'Sultan ve Osmanlı Merkez Teşkilatı',
+                            'Klasik Çağda Osmanlı Toplum Düzeni', 'Değişen Dünya Dengeleri Karşısında Osmanlı Siyaseti',
+                            'Değişim Çağında Avrupa ve Osmanlı', 'Uluslararası İlişkilerde Denge Stratejisi',
+                            'Devrimler Çağında Değişen Devlet-Toplum İlişkileri', 'Sermaye ve Emek',
+                            'XIX ve XX. Yüzyılda Değişen Gündelik Hayat', 'XX. Yüzyıl Başlarında Osmanlı Devleti ve Dünya',
+                            'Millî Mücadele', 'Atatürkçülük ve Türk İnkılabı',
+                            'İki Savaş Arasındaki Dönemde Türkiye ve Dünya',
+                            'II. Dünya Savaşı Sürecinde Türkiye ve Dünya',
+                            'II. Dünya Savaşı Sonrasında Türkiye ve Dünya',
+                            'Toplumsal Devrim Çağında Dünya ve Türkiye',
+                            'XXI. Yüzyılın Eşiğinde Türkiye ve Dünya'
+                        ]
+                    },
+                    {
+                        id: 'ayt-cografya1',
+                        name: 'AYT Coğrafya-1',
+                        topics: [
+                            'Ekosistemlerin Özellikleri ve Madde Döngüleri',
+                            'Ekstrem Doğa Olayları ve Küresel İklim Değişimi',
+                            'Nüfus Politikaları ve Şehirleşme', 'Şehirlerin Fonksiyonları ve Kırsal Yerleşmeler',
+                            'Ekonomik Faaliyetler ve Doğal Kaynaklar', 'Türkiye’de Ekonomi',
+                            'Türkiye’de Sanayi, Ulaşım, Ticaret ve Turizm',
+                            'Türkiye’nin İşlevsel Bölgeleri ve Bölgesel Kalkınma Projeleri',
+                            'İlk Kültür Merkezleri ve Türk Kültürü', 'Küreselleşen Dünya',
+                            'Türkiye’nin Jeopolitik Konumu ve Türk Dünyası',
+                            'Çevre Sorunları ve Geri Dönüşüm'
+                        ]
+                    }
+                ]
+            };
+
+            let completedYksTopics = JSON.parse(localStorage.getItem(STORAGE_KEYS.YKS_COMPLETED)) || {};
+            if (!completedYksTopics || typeof completedYksTopics !== 'object' || Array.isArray(completedYksTopics)) {
+                completedYksTopics = {};
+            }
+
+            let activeYksExam = 'TYT';
+            let activeYksSubjectId = 'tyt-turkce';
+            let yksStatusFilter = 'all';
+            let yksSearchQuery = '';
+
+            function saveYksProgress() {
+                localStorage.setItem(STORAGE_KEYS.YKS_COMPLETED, JSON.stringify(completedYksTopics));
+            }
+
+            function getTopicKey(subjectId, index) {
+                return `${subjectId}::${index}`;
+            }
+
+            function renderYksCurriculum() {
+                document.querySelectorAll('.yks-exam-tab').forEach(btn => {
+                    const isActive = btn.dataset.exam === activeYksExam;
+                    btn.className = isActive
+                        ? 'yks-exam-tab px-3.5 py-1 rounded-md text-xs font-semibold bg-[#181c22] text-white transition-colors'
+                        : 'yks-exam-tab px-3.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition-colors';
+                });
+
+                const subjects = YKS_CURRICULUM[activeYksExam] || [];
+                if (!subjects.some(s => s.id === activeYksSubjectId)) {
+                    activeYksSubjectId = subjects[0] ? subjects[0].id : '';
+                }
+
+                const pillsEl = document.getElementById('yks-subject-pills');
+                pillsEl.innerHTML = '';
+
+                subjects.forEach(subj => {
+                    const doneCount = subj.topics.filter((_, i) => completedYksTopics[getTopicKey(subj.id, i)]).length;
+                    const totalCount = subj.topics.length;
+                    const isComplete = doneCount === totalCount && totalCount > 0;
+                    const isSelected = activeYksSubjectId === subj.id;
+
+                    const pill = document.createElement('button');
+                    pill.type = 'button';
+                    pill.className = `px-3 py-2.5 rounded-lg border text-left flex items-center justify-between gap-2 transition-all ${
+                        isSelected
+                            ? 'bg-[#181c22] border-[#e05a47] text-white'
+                            : 'bg-[#0b0d10]/85 hover:bg-[#151921] border-[#242933] text-slate-300 hover:text-white'
+                    }`;
+                    pill.innerHTML = `
+                        <span class="text-xs font-medium truncate">${subj.name.replace(/^(TYT|AYT)\s+/, '')}</span>
+                        <span class="font-mono text-[11px] shrink-0 ${isComplete ? 'text-[#3b9c74] font-semibold' : 'text-slate-500'}">${doneCount}/${totalCount}</span>
+                    `;
+                    pill.addEventListener('click', () => {
+                        activeYksSubjectId = subj.id;
+                        renderYksCurriculum();
+                    });
+                    pillsEl.appendChild(pill);
+                });
+
+                const gridEl = document.getElementById('yks-subjects-grid');
+                gridEl.innerHTML = '';
+
+                const query = (yksSearchQuery || '').trim().toLowerCase();
+                const targetSubjects = query ? subjects : subjects.filter(s => s.id === activeYksSubjectId);
+                let hasAnyMatch = false;
+
+                targetSubjects.forEach(subj => {
+                    const totalCount = subj.topics.length;
+                    const doneCount = subj.topics.filter((_, idx) => completedYksTopics[getTopicKey(subj.id, idx)]).length;
+
+                    const filteredTopics = subj.topics
+                        .map((title, idx) => ({ title, idx, done: !!completedYksTopics[getTopicKey(subj.id, idx)] }))
+                        .filter(item => {
+                            if (yksStatusFilter === 'completed' && !item.done) return false;
+                            if (yksStatusFilter === 'incomplete' && item.done) return false;
+                            if (query && !item.title.toLowerCase().includes(query) && !subj.name.toLowerCase().includes(query)) return false;
+                            return true;
+                        });
+
+                    if (filteredTopics.length === 0) return;
+                    hasAnyMatch = true;
+
+                    const wrapper = document.createElement('div');
+                    if (query && targetSubjects.length > 1) wrapper.className = 'mb-5 last:mb-0';
+
+                    const header = document.createElement('div');
+                    header.className = 'flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#1c2028]';
+                    header.innerHTML = `
+                        <div class="flex items-center gap-2.5">
+                            <h3 class="text-sm font-semibold text-white">${subj.name}</h3>
+                            <span class="text-xs font-mono text-slate-400">${doneCount}/${totalCount}</span>
+                        </div>
+                        <button type="button" class="toggle-all-subj-btn px-2.5 py-1 rounded-md bg-[#13161b] hover:bg-[#1c212b] border border-[#242933] text-[11px] text-slate-300 hover:text-white transition-colors">
+                            ${doneCount === totalCount ? 'Tümünü Kaldır' : 'Tümünü İşaretle'}
+                        </button>
+                    `;
+
+                    header.querySelector('.toggle-all-subj-btn').addEventListener('click', () => {
+                        const markAsDone = doneCount !== totalCount;
+                        subj.topics.forEach((_, idx) => {
+                            const k = getTopicKey(subj.id, idx);
+                            if (markAsDone) completedYksTopics[k] = true;
+                            else delete completedYksTopics[k];
+                        });
+                        saveYksProgress();
+                        renderYksCurriculum();
+                    });
+
+                    const topicList = document.createElement('ul');
+                    topicList.className = 'grid grid-cols-1 md:grid-cols-2 gap-2';
+
+                    filteredTopics.forEach(item => {
+                        const li = document.createElement('li');
+                        const tKey = getTopicKey(subj.id, item.idx);
+                        li.className = `flex items-center gap-3 px-3 py-2.5 rounded-lg border text-xs cursor-pointer transition-colors ${
+                            item.done
+                                ? 'bg-[#13161b]/50 border-[#1c2420] text-slate-500'
+                                : 'bg-[#13161b] border-[#222733] hover:border-[#343c4d] text-slate-200'
+                        }`;
+
+                        li.innerHTML = `
+                            <span class="w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-colors ${
+                                item.done ? 'bg-[#3b9c74] border-[#3b9c74] text-white' : 'border-slate-600 bg-[#0b0d10]'
+                            }">
+                                ${item.done ? '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"></polyline></svg>' : ''}
+                            </span>
+                            <span class="leading-relaxed select-none ${item.done ? 'line-through text-slate-500' : ''}">${item.title}</span>
+                        `;
+
+                        li.addEventListener('click', () => {
+                            if (completedYksTopics[tKey]) delete completedYksTopics[tKey];
+                            else completedYksTopics[tKey] = true;
+                            saveYksProgress();
+                            renderYksCurriculum();
+                        });
+
+                        topicList.appendChild(li);
+                    });
+
+                    wrapper.appendChild(header);
+                    wrapper.appendChild(topicList);
+                    gridEl.appendChild(wrapper);
+                });
+
+                if (!hasAnyMatch) {
+                    gridEl.innerHTML = '<p class="text-center py-8 text-xs text-slate-500">Seçili filtreye uygun konu bulunamadı.</p>';
+                }
+            }
+
+            document.querySelectorAll('.yks-exam-tab').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    activeYksExam = btn.dataset.exam;
+                    const firstSubj = (YKS_CURRICULUM[activeYksExam] || [])[0];
+                    activeYksSubjectId = firstSubj ? firstSubj.id : '';
+                    renderYksCurriculum();
+                });
+            });
+
+            document.getElementById('yks-status-filter').addEventListener('change', (e) => {
+                yksStatusFilter = e.target.value;
+                renderYksCurriculum();
+            });
+
+            document.getElementById('yks-search-input').addEventListener('input', (e) => {
+                yksSearchQuery = e.target.value;
+                renderYksCurriculum();
+            });
+
+            document.getElementById('open-yks-btn').addEventListener('click', () => {
+                const sec = document.getElementById('yks-curriculum-section');
+                if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+
+            const statsModal = document.getElementById('stats-modal');
+            const DAY_NAMES = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
+            let selectedStatDayKey = getTodayStr(0);
+            let selectedStatPeriod = '7d';
+
+            function renderSelectedDayDetail(dayObj) {
+                const labelEl = document.getElementById('stat-selected-day-label');
+                const detailEl = document.getElementById('stat-selected-day-detail');
+                if (!dayObj || !labelEl || !detailEl) return;
+
+                const goalPct = Math.round((dayObj.blocks / Math.max(1, settings.dailyGoal)) * 100);
+                labelEl.textContent = `${dayObj.dayName} · ${formatDateTR(dayObj.key)}`;
+                detailEl.innerHTML = `
+                    <span>${dayObj.blocks} blok · ${dayObj.minutes} dk</span>
+                    <span class="text-slate-400">Hedefin %${goalPct}'ı</span>
+                `;
+            }
+
+            function renderDailyBreakdownList(rawDays, period) {
+                const listEl = document.getElementById('stat-daily-breakdown-list');
+                if (!listEl) return;
+
+                const isCompact = period === '30d' || period === '90d';
+                listEl.className = isCompact
+                    ? 'max-h-40 overflow-y-auto overflow-x-hidden pr-0.5 grid grid-cols-2 sm:grid-cols-3 gap-1'
+                    : 'max-h-40 overflow-y-auto overflow-x-hidden pr-0.5 space-y-1';
+
+                listEl.innerHTML = '';
+
+                rawDays.forEach(d => {
+                    const isSelected = d.key === selectedStatDayKey;
+                    const hasActivity = d.blocks > 0 || d.minutes > 0;
+                    const formattedDate = formatDateTR(d.key);
+                    const row = document.createElement('button');
+                    row.type = 'button';
+
+                    if (isCompact) {
+                        row.className = `w-full min-w-0 flex items-center justify-between gap-1 px-2 py-1 rounded text-[10px] font-mono border transition-colors ${
+                            isSelected
+                                ? 'bg-[#181c22] border-[#4b5563] text-white'
+                                : 'bg-[#0b0d10]/80 border-[#1c2028] text-slate-400 hover:text-slate-200 hover:border-[#2c3340]'
+                        }`;
+                        row.innerHTML = `
+                            <span class="truncate">${formattedDate}</span>
+                            <span class="shrink-0 ${hasActivity ? 'text-slate-200' : 'text-slate-600'}">${d.blocks}b·${d.minutes}d</span>
+                        `;
+                    } else {
+                        row.className = `w-full flex items-center justify-between px-2.5 py-1.5 rounded text-xs font-mono border transition-colors ${
+                            isSelected
+                                ? 'bg-[#181c22] border-[#4b5563] text-white'
+                                : 'bg-[#0b0d10]/80 border-[#1c2028] text-slate-300 hover:border-[#2c3340]'
+                        }`;
+                        row.innerHTML = `
+                            <span>${d.dayName} <span class="text-[11px] text-slate-500">${formattedDate}</span></span>
+                            <span class="${hasActivity ? 'text-slate-200' : 'text-slate-500'}">${d.blocks} blok · ${d.minutes} dk</span>
+                        `;
+                    }
+
+                    row.addEventListener('click', () => {
+                        selectedStatDayKey = d.key;
+                        renderStatsModal();
+                    });
+
+                    listEl.appendChild(row);
+                });
+            }
+
+            function buildPeriodBuckets(period) {
+                const chartEl = document.getElementById('weekly-chart-container');
+                const titleEl = document.getElementById('period-chart-title');
+                const dayEntries = [];
+                let totalMins = 0;
+
+                if (period === '7d') {
+                    titleEl.textContent = 'Son 7 Gün';
+                    chartEl.className = 'grid grid-cols-7 gap-2 items-end h-28 pt-3';
+                    for (let i = 0; i < 7; i++) {
+                        const key = getTodayStr(i);
+                        const dObj = new Date();
+                        dObj.setDate(dObj.getDate() + i);
+                        const entry = statsMap[key] || { blocks: 0, minutes: 0 };
+                        const minutes = entry.minutes || 0;
+                        const blocks = entry.blocks || 0;
+                        totalMins += minutes;
+                        dayEntries.push({
+                            key,
+                            dayName: i === 0 ? 'Bugün' : DAY_NAMES[dObj.getDay()],
+                            shortLabel: i === 0 ? 'Bugün' : DAY_NAMES[dObj.getDay()],
+                            minutes,
+                            blocks,
+                            isToday: i === 0
+                        });
+                    }
+                    return { buckets: dayEntries, rawDays: dayEntries, totalMins, avgDivisor: 7 };
+                }
+
+                if (period === '30d') {
+                    titleEl.textContent = 'Son 30 Gün (6 Günlük Dilimler)';
+                    chartEl.className = 'grid grid-cols-5 gap-2.5 items-end h-28 pt-3';
+                    const rawDays = [];
+                    for (let i = 0; i < 30; i++) {
+                        const key = getTodayStr(i);
+                        const dObj = new Date();
+                        dObj.setDate(dObj.getDate() + i);
+                        const entry = statsMap[key] || { blocks: 0, minutes: 0 };
+                        const minutes = entry.minutes || 0;
+                        const blocks = entry.blocks || 0;
+                        totalMins += minutes;
+                        rawDays.push({
+                            key,
+                            dayName: i === 0 ? 'Bugün' : `${dObj.getDate()} ${DAY_NAMES[dObj.getDay()]}`,
+                            minutes,
+                            blocks,
+                            isToday: i === 0
+                        });
+                    }
+
+                    const buckets = [];
+                    for (let b = 0; b < 5; b++) {
+                        const slice = rawDays.slice(b * 6, b * 6 + 6);
+                        buckets.push({
+                            key: slice[0].key,
+                            dayName: `${formatDateTR(slice[0].key)} – ${formatDateTR(slice[slice.length - 1].key)}`,
+                            shortLabel: `${formatDateTR(slice[0].key).slice(0, 5)}`,
+                            minutes: slice.reduce((acc, item) => acc + item.minutes, 0),
+                            blocks: slice.reduce((acc, item) => acc + item.blocks, 0),
+                            isToday: slice.some(item => item.isToday)
+                        });
+                    }
+                    return { buckets, rawDays, totalMins, avgDivisor: 30 };
+                }
+
+                titleEl.textContent = 'Son 90 Gün (15 Günlük Dilimler)';
+                chartEl.className = 'grid grid-cols-6 gap-2 items-end h-28 pt-3';
+                const rawDays = [];
+                for (let i = 0; i < 90; i++) {
+                    const key = getTodayStr(i);
+                    const dObj = new Date();
+                    dObj.setDate(dObj.getDate() + i);
+                    const entry = statsMap[key] || { blocks: 0, minutes: 0 };
+                    const minutes = entry.minutes || 0;
+                    const blocks = entry.blocks || 0;
+                    totalMins += minutes;
+                    rawDays.push({
+                        key,
+                        dayName: i === 0 ? 'Bugün' : `${dObj.getDate()} ${DAY_NAMES[dObj.getDay()]}`,
+                        minutes,
+                        blocks,
+                        isToday: i === 0
+                    });
+                }
+
+                const buckets = [];
+                for (let b = 0; b < 6; b++) {
+                    const slice = rawDays.slice(b * 15, b * 15 + 15);
+                    buckets.push({
+                        key: slice[0].key,
+                        dayName: `${formatDateTR(slice[0].key)} – ${formatDateTR(slice[slice.length - 1].key)}`,
+                        shortLabel: `${formatDateTR(slice[0].key).slice(0, 5)}`,
+                        minutes: slice.reduce((acc, item) => acc + item.minutes, 0),
+                        blocks: slice.reduce((acc, item) => acc + item.blocks, 0),
+                        isToday: slice.some(item => item.isToday)
+                    });
+                }
+                return { buckets, rawDays, totalMins, avgDivisor: 90 };
+            }
+
+            function updatePeriodButtonsUI() {
+                document.querySelectorAll('.stat-period-btn').forEach(btn => {
+                    const active = btn.dataset.period === selectedStatPeriod;
+                    btn.className = active
+                        ? 'stat-period-btn px-2 py-0.5 rounded text-[11px] font-medium bg-[#181c22] text-white transition-colors'
+                        : 'stat-period-btn px-2 py-0.5 rounded text-[11px] font-medium text-slate-400 hover:text-white transition-colors';
+                });
+            }
+
+            function renderStatsModal() {
+                updatePeriodButtonsUI();
+
+                const currentKey = ensureTodayStats();
+                const todayData = statsMap[currentKey] || { blocks: 0, minutes: 0 };
+                document.getElementById('stat-today-minutes').textContent = `${todayData.minutes} dk`;
+                document.getElementById('stat-today-blocks').textContent = todayData.blocks;
+
+                const pct = Math.min(100, Math.round((todayData.blocks / settings.dailyGoal) * 100));
+                document.getElementById('stat-goal-percent').textContent = `%${pct}`;
+                document.getElementById('stat-goal-fraction').textContent = `${todayData.blocks} / ${settings.dailyGoal} blok`;
+                document.getElementById('stat-goal-bar').style.width = `${pct}%`;
+
+                const { streak, freezesRemaining, isFrozenToday } = getStreakStatus();
+                document.getElementById('stat-streak-days').textContent = `${streak}g`;
+                const statStreakStatus = document.getElementById('stat-streak-status');
+                if (statStreakStatus) {
+                    statStreakStatus.textContent = isFrozenToday ? `Dondu · ${freezesRemaining}/3` : `${freezesRemaining}/3 donma`;
+                    statStreakStatus.className = isFrozenToday
+                        ? 'text-[10px] font-mono text-sky-400'
+                        : 'text-[10px] font-mono text-slate-400';
+                }
+
+                const chartEl = document.getElementById('weekly-chart-container');
+                chartEl.innerHTML = '';
+
+                const { buckets, rawDays, totalMins, avgDivisor } = buildPeriodBuckets(selectedStatPeriod);
+                const maxMins = Math.max(30, ...buckets.map(b => b.minutes));
+
+                document.getElementById('stat-weekly-avg').textContent = `Günlük Ort: ${Math.round(totalMins / avgDivisor)} dk`;
+                document.getElementById('stat-weekly-total').textContent = `Toplam: ${totalMins} dk`;
+
+                if (!rawDays.some(d => d.key === selectedStatDayKey)) selectedStatDayKey = currentKey;
+
+                buckets.forEach(b => {
+                    const heightPct = b.minutes > 0 ? Math.max(10, Math.round((b.minutes / maxMins) * 100)) : 6;
+                    const isSelected = b.key === selectedStatDayKey;
+                    const col = document.createElement('button');
+                    col.type = 'button';
+                    col.className = `flex flex-col items-center justify-end h-full gap-1.5 rounded-md p-1 transition-colors ${
+                        isSelected ? 'bg-[#13161b] ring-1 ring-[#374151]' : 'hover:bg-[#13161b]/60'
+                    }`;
+                    col.innerHTML = `
+                        <span class="font-mono text-[10px] text-slate-400">${b.minutes}</span>
+                        <div class="w-full max-w-[28px] rounded-t transition-all duration-300"
+                             style="height: ${heightPct}%; background-color: ${b.isToday ? '#c86455' : (b.minutes > 0 ? '#384152' : '#222731')};"></div>
+                        <span class="text-[10px] truncate max-w-full ${b.isToday ? 'text-slate-200 font-semibold' : 'text-slate-500'}">${b.shortLabel}</span>
+                    `;
+                    col.addEventListener('click', () => {
+                        selectedStatDayKey = b.key;
+                        renderStatsModal();
+                    });
+                    chartEl.appendChild(col);
+                });
+
+                const activeDayObj = rawDays.find(d => d.key === selectedStatDayKey) || rawDays[0];
+                renderSelectedDayDetail(activeDayObj);
+                renderDailyBreakdownList(rawDays, selectedStatPeriod);
+            }
+
+            document.querySelectorAll('.stat-period-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectedStatPeriod = btn.dataset.period;
+                    renderStatsModal();
+                });
+            });
+
+            document.getElementById('open-stats-btn').addEventListener('click', () => {
+                selectedStatDayKey = getTodayStr(0);
+                renderStatsModal();
+                statsModal.classList.remove('hidden');
+                statsModal.classList.add('flex');
+            });
+            document.getElementById('close-stats-btn').addEventListener('click', () => {
+                statsModal.classList.add('hidden');
+                statsModal.classList.remove('flex');
+            });
+            statsModal.addEventListener('click', (e) => {
+                if (e.target === statsModal) {
+                    statsModal.classList.add('hidden');
+                    statsModal.classList.remove('flex');
+                }
+            });
+
+            const settingsModal = document.getElementById('settings-modal');
+
+            function updateModeTabLabels() {
+                document.getElementById('label-dur-pomodoro').textContent = settings.pomodoro;
+                document.getElementById('label-dur-shortBreak').textContent = settings.shortBreak;
+                document.getElementById('label-dur-longBreak').textContent = settings.longBreak;
+            }
+
+            function openSettingsModal() {
+                document.getElementById('set-pomodoro').value = settings.pomodoro;
+                document.getElementById('set-shortBreak').value = settings.shortBreak;
+                document.getElementById('set-longBreak').value = settings.longBreak;
+                document.getElementById('set-longBreakInterval').value = settings.longBreakInterval;
+                document.getElementById('set-dailyGoal').value = settings.dailyGoal;
+                document.getElementById('set-autoBreaks').checked = settings.autoStartBreaks;
+                document.getElementById('set-autoPomodoros').checked = settings.autoStartPomodoros;
+                document.getElementById('set-wallpaper').value = settings.wallpaper || 'misty-forest';
+                settingsModal.classList.remove('hidden');
+                settingsModal.classList.add('flex');
+            }
+
+            function closeSettingsModal() {
+                settingsModal.classList.add('hidden');
+                settingsModal.classList.remove('flex');
+            }
+
+            document.getElementById('open-settings-btn').addEventListener('click', openSettingsModal);
+            document.getElementById('close-settings-btn').addEventListener('click', closeSettingsModal);
+            document.getElementById('cancel-settings-btn').addEventListener('click', closeSettingsModal);
+            settingsModal.addEventListener('click', (e) => {
+                if (e.target === settingsModal) closeSettingsModal();
+            });
+
+            document.getElementById('test-bell-btn').addEventListener('click', playAcousticBell);
+
+            document.getElementById('settings-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                settings.pomodoro = Math.max(1, parseInt(document.getElementById('set-pomodoro').value, 10) || 25);
+                settings.shortBreak = Math.max(1, parseInt(document.getElementById('set-shortBreak').value, 10) || 5);
+                settings.longBreak = Math.max(1, parseInt(document.getElementById('set-longBreak').value, 10) || 15);
+                settings.longBreakInterval = Math.max(2, parseInt(document.getElementById('set-longBreakInterval').value, 10) || 4);
+                settings.dailyGoal = Math.min(30, Math.max(1, parseInt(document.getElementById('set-dailyGoal').value, 10) || 8));
+                settings.autoStartBreaks = document.getElementById('set-autoBreaks').checked;
+                settings.autoStartPomodoros = document.getElementById('set-autoPomodoros').checked;
+                settings.wallpaper = document.getElementById('set-wallpaper').value || 'misty-forest';
+
+                localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+                applyWallpaper();
+                updateModeTabLabels();
+                updateHeaderAndCycleUI();
+                resetTimer();
+                closeSettingsModal();
+                showToast('Ayarlar kaydedildi.');
+            });
+
+            function toggleFocusMode() {
+                const isFocus = document.body.classList.toggle('focus-mode-active');
+                const labelEl = document.getElementById('focus-mode-label');
+                if (labelEl) labelEl.textContent = isFocus ? 'Odak Modundan Çık' : 'Odak Modu';
+            }
+            document.getElementById('focus-mode-btn').addEventListener('click', toggleFocusMode);
+
+            document.getElementById('toggle-timer-btn').addEventListener('click', () => {
+                isRunning ? pauseTimer() : startTimer();
+            });
+            document.getElementById('reset-timer-btn').addEventListener('click', resetTimer);
+            document.getElementById('skip-timer-btn').addEventListener('click', () => handleSessionComplete(true));
+
+            document.querySelectorAll('.mode-tab').forEach(btn => {
+                btn.addEventListener('click', () => switchMode(btn.dataset.mode, false));
+            });
+
+            document.addEventListener('keydown', (e) => {
+                const tag = document.activeElement.tagName;
+                if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    isRunning ? pauseTimer() : startTimer();
+                } else if (e.key.toLowerCase() === 'r') {
+                    resetTimer();
+                } else if (e.key.toLowerCase() === 'n') {
+                    handleSessionComplete(true);
+                } else if (e.key.toLowerCase() === 'f') {
+                    toggleFocusMode();
+                } else if (e.key === 'Escape') {
+                    closeSettingsModal();
+                    statsModal.classList.add('hidden');
+                    statsModal.classList.remove('flex');
+                    if (document.body.classList.contains('focus-mode-active')) toggleFocusMode();
+                }
+            });
+
+            updateModeTabLabels();
+            updateHeaderAndCycleUI();
+            renderSessionHistory();
+            renderYtSubjectSelect();
+            renderYtPlaylists();
+            renderYksCurriculum();
+            switchMode('pomodoro', false);
+        });
+    </script>
+</body>
+</html>
